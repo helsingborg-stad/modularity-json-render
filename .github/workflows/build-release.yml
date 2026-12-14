@@ -4,10 +4,17 @@ on:
   push:
     tags:
       - 'v*.*.*'
+
+permissions:
+  contents: read
+
 jobs:
   build:
 
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
 
     steps:
     - uses: actions/checkout@v2
