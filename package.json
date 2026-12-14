@@ -59,6 +59,10 @@
         "vite": "^7.1.2",
         "vite-config-factory": "^1.0.1"
     },
+    "overrides": {
+        "glob": "^14.0.9",
+        "minimatch": "^11.0.13"
+    },
     "jest": {
         "testEnvironment": "jsdom",
         "transform": {
