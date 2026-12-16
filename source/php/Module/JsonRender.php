@@ -6,7 +6,6 @@ class JsonRender extends \Modularity\Module
 {
     public $slug = 'json-render';
     public $supports = [];
-    public $isBlockCompatible = false;
 
     public function init()
     {
@@ -52,7 +51,12 @@ class JsonRender extends \Modularity\Module
 
         if (array_key_exists('mod_json_render_url', $_POST) && array_key_exists('mod_json_render_fieldmap', $_POST)) {
             $url = $_POST['mod_json_render_url'];
-            $view = $_POST['mod_json_render_view'];
+            $view = $_POST['mod_json_render_view'] ?? '';
+            // Gutenberg also submits the empty settings form on an ordinary module save.
+            if (empty($url) && !get_post_meta($postId, 'json_url', true)) {
+                return;
+            }
+
             $fieldMap = json_decode(html_entity_decode(stripslashes($_POST['mod_json_render_fieldmap'])));
 
             if ($url && $view && isset($fieldMap->heading) && !empty($fieldMap->heading)) {
@@ -61,9 +65,6 @@ class JsonRender extends \Modularity\Module
                 update_post_meta($postId, 'fieldmap', $_POST['mod_json_render_fieldmap']);
             } else {
                 $this->addSettingsError();
-                remove_action('save_post', [$this, 'saveOptions']);
-                wp_update_post(['ID' => $postId, 'post_status' => 'draft']);
-                add_action('save_post', [$this, 'saveOptions']);
             }
         }
     }
@@ -82,14 +83,14 @@ class JsonRender extends \Modularity\Module
 
     public function data(): array
     {
-        $options = $this->getOptions($this->ID);
-        $fields = get_fields($this->ID);
-        $data = is_array($fields) ? $fields : [];
+        $id = $this->ID ?: (get_post_type() === 'mod-' . $this->slug ? get_the_ID() : 0);
+        $options = $this->getOptions($id);
+        $data = $this->getFields();
         $data['headings'] = $this->getHeadingsFromFieldMap($options['fieldMap'] ?? '');
         $data['url'] = $options['url'];
         $data['view'] = $options['view'];
         $data['fieldMap'] = $options['fieldMap'];
-        $data['id'] = $this->ID;
+        $data['id'] = $id;
         $data['classes'] = implode(' ', apply_filters('Modularity/Module/Classes', ['box', 'box-panel'], $this->post_type, $this->args));
 
         return $data;

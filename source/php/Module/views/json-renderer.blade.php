@@ -1,3 +1,17 @@
+@if (empty($url) || empty($view) || empty($headings))
+    @if (current_user_can('edit_modules'))
+        @notice([
+            'type' => 'info',
+            'message' => [
+                'title' => __('Json Render', 'modularity-json-render'),
+                'text' => __('Complete the data settings.', 'modularity-json-render'),
+            ],
+            'icon' => ['name' => 'info'],
+        ])
+        @endnotice
+    @endif
+    @php return; @endphp
+@endif
 @element([
     'attributeList' => [
         'data-js-pagination-target' => true,
