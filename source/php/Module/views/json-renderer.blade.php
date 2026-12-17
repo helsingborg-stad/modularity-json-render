@@ -1,26 +1,38 @@
-@element([
-    'attributeList' => [
-        'data-js-pagination-target' => true,
-    ]
-])
-    @card([
+@if ($hasContent)
+    @element([
+        'attributeList' => [
+            'data-js-pagination-target' => true,
+        ]
     ])
-        @includeWhen((!$hideTitle && !empty($postTitle)), 'partials.post-title')
-        @includeFirst(['content.' . $view, 'content.accordiontable'])
-    @endcard
-    @if(!empty($show_pagination))
-        @pagination([
-            'classList' => [
-                'u-margin__y--3',
-                'u-display--none',
-                'u-justify-content--center'
-            ],
-            'current' => 1,
-            'useJS' => true,
-            'perPage' => !empty($per_page) ? $per_page : 10,
-            'keepDOM' => true,
-            'async' => true
+        @card([
         ])
-        @endpagination
-    @endif
-@endelement
+            @includeWhen((!$hideTitle && !empty($postTitle)), 'partials.post-title')
+            @includeFirst(['content.' . $view, 'content.accordiontable'])
+        @endcard
+        @if(!empty($show_pagination))
+            @pagination([
+                'classList' => [
+                    'u-margin__y--3',
+                    'u-display--none',
+                    'u-justify-content--center'
+                ],
+                'current' => 1,
+                'useJS' => true,
+                'perPage' => !empty($per_page) ? $per_page : 10,
+                'keepDOM' => true,
+                'async' => true
+            ])
+            @endpagination
+        @endif
+    @endelement
+@elseif ($canEditModules ?? false)
+    @notice([
+        'type' => 'info',
+        'message' => [
+            'title' => $lang->configurationTitle,
+            'text' => $lang->configurationMessage,
+        ],
+        'icon' => ['name' => 'info'],
+    ])
+    @endnotice
+@endif
