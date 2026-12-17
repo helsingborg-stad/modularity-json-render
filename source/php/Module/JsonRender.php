@@ -93,6 +93,12 @@ class JsonRender extends \Modularity\Module
         $data['id'] = $id;
         $data['classes'] = implode(' ', apply_filters('Modularity/Module/Classes', ['box', 'box-panel'], $this->post_type, $this->args));
 
+        $data['lang'] = (object) [
+            'configurationTitle' => $this->nameSingular,
+            'configurationMessage' => __('Complete the data settings.', 'modularity-json-render'),
+        ];
+        $data['hasContent'] = !empty($data['url']) && !empty($data['view']) && !empty($data['headings']);
+
         return $data;
     }
 
