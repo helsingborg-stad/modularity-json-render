@@ -33,19 +33,30 @@ try {
     $meta = wp_get_attachment_metadata($id);
     $check($meta['width'] === 1920 && $meta['height'] === 960, 'Master not resized');
     $src = $service->resolve($url, 3, true);
-    $check($src && !str_contains($src, 'cdn.example.test'), 'No local variant');
-    $check(str_contains($src, '-960x480.'), 'Unexpected variant size');
-    $config = new \ModularityJsonRender\Api\Config($wp, '1', ['view' => 'card', 'columns' => 3]);
-    $rows = [['heading' => [['value' => 'Local image']], 'appearance' => ['image' => $url, 'imageAlt' => 'Example']]];
-    $html = (new \ModularityJsonRender\Api\HtmlTransformer($wp))->transform($rows, $config);
-    $check(str_contains($html, basename($src)) && !str_contains($html, 'cdn.example.test'), 'Card did not use local image');
+    $check($src instanceof \ComponentLibrary\Integrations\Image\ImageInterface, 'Missing responsive image');
+    $variants = $src->getContainerQueryData();
+    $widths = array_map(static fn ($entry) => $entry['imageSize'][0], $variants);
+    $check($widths === [425, 768, 1024, 1440, 1680, 1920], 'Missing image sizes');
+    foreach ($variants as $entry) {
+        $check(!str_contains($entry['url'], 'cdn.example.test'), 'External candidate');
+        $check(str_contains($src->getSrcSet(), $entry['url']), 'Candidate missing from srcset');
+    }
+    foreach (\ModularityJsonRender\Api\Config::VISUAL_VIEWS as $view) {
+        $config = new \ModularityJsonRender\Api\Config($wp, '1', ['view' => $view, 'columns' => 3]);
+        $rows = [['heading' => [['value' => 'Local image']], 'appearance' => ['image' => $url, 'imageAlt' => 'Mapped text']]];
+        $html = (new \ModularityJsonRender\Api\HtmlTransformer($wp))->transform($rows, $config);
+        foreach ($variants as $entry) {
+            $check(str_contains($html, basename($entry['url'])), 'Missing variant in ' . $view);
+        }
+        $check(str_contains($html, 'Mapped text') && !str_contains($html, 'cdn.example.test'), 'Invalid image markup in ' . $view);
+    }
     $check(!wp_next_scheduled(ImageSideload::HOOK, [$url]), 'Repeated import');
-    $check($service->resolve($url, 3, true) === $src, 'Variant changed');
+    $check($service->resolve($url, 3, true)->getSrcSet() === $src->getSrcSet(), 'Variant changed');
     $check($service->resolve('https://other.example.test/a.jpg', 3, true) === null, 'Unapproved image');
     $csp = new ImageCsp($wp);
     $csp->capture('<div data-mjr-archive="1"></div>');
     $check($csp->filter([]) === [], 'Unexpected CSP expansion');
-    WP_CLI::success('Imported 2400x1200 as 1920x960. Three columns use ' . basename($src));
+    WP_CLI::success('Imported 2400x1200 as 1920x960. Card widths: ' . implode(', ', $widths));
 } finally {
     if (isset($id) && $id) wp_delete_attachment($id, true);
     if (is_file($file)) unlink($file);

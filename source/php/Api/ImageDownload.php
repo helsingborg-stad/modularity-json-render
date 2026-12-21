@@ -20,6 +20,17 @@ final class ImageDownload
 
     public static function fetch(string $url, array $hosts, string $file): bool
     {
+        // Each hop gets a new connection, fresh host validation and a pinned IP.
+        for ($hop = 0; $hop <= 2; $hop++) {
+            $result = self::request($url, $hosts, $file);
+            if (is_bool($result)) return $result;
+            $url = $result;
+        }
+        return false;
+    }
+
+    private static function request(string $url, array $hosts, string $file): bool|string
+    {
         if (!self::allowed($url, $hosts) || !function_exists('curl_init') || !defined('FILTER_FLAG_GLOBAL_RANGE')) return false;
         if (defined('WP_HTTP_BLOCK_EXTERNAL') && WP_HTTP_BLOCK_EXTERNAL && (new \WP_Http())->block_request($url)) return false;
         $host = strtolower(parse_url($url, PHP_URL_HOST));
@@ -46,7 +57,13 @@ final class ImageDownload
                     return $bytes > self::MAX_BYTES ? 0 : (int) fwrite($out, $chunk);
                 },
             ])) return false;
-            return curl_exec($curl) === true && curl_getinfo($curl, CURLINFO_RESPONSE_CODE) === 200 && $bytes > 0;
+            if (curl_exec($curl) !== true) return false;
+            $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            if (in_array($status, [301, 302, 303, 307, 308], true)) {
+                $destination = curl_getinfo($curl, CURLINFO_REDIRECT_URL);
+                return is_string($destination) && self::allowed($destination, $hosts) ? $destination : false;
+            }
+            return $status === 200 && $bytes > 0;
         } finally {
             fclose($out);
         }

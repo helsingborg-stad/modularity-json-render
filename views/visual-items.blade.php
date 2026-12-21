@@ -10,7 +10,9 @@
         $appearance = $item['appearance'] ?? [];
         $imageUrl = esc_url_raw($appearance['image'] ?? '', ['https', 'http']);
         $link = esc_url_raw($appearance['link'] ?? '', ['https', 'http']);
-        $image = $imageUrl ? ['src' => $imageUrl, 'alt' => $appearance['imageAlt'] ?? ''] : null;
+        $source = array_key_exists('resolvedImage', $appearance) ? $appearance['resolvedImage'] : $imageUrl;
+        if (is_string($source)) $source = esc_url_raw($source, ['https', 'http']);
+        $image = $source ? ['src' => $source, 'alt' => $appearance['imageAlt'] ?? ''] : null;
         $details = array_filter($details, static fn ($field) => !in_array($field['value'], [$imageUrl, $link], true));
         $joinFields = static fn ($fields) => esc_html(implode(' · ', array_map(static fn ($field) => ($field['prefix'] ?? '') . $field['value'] . ($field['suffix'] ?? ''), $fields)));
         $summary = $joinFields($details);
@@ -38,7 +40,7 @@
         @else
         <div class="mjr-layout__item {{ $columnClasses }}" data-js-pagination-item data-json-record-index="{{ $index }}">
             @if($view === 'box')
-                @box(['heading' => esc_html($heading), 'image' => $image ?? false, 'link' => $link, 'content' => $summary, 'classList' => ['u-height--100']])
+                @box(['heading' => esc_html($heading), 'image' => $source instanceof \ComponentLibrary\Integrations\Image\ImageInterface ? $source : ($image ?? false), 'link' => $link, 'content' => $summary, 'classList' => ['u-height--100']])
                 @endbox
             @elseif($view === 'block')
                 @block(['heading' => esc_html($heading), 'image' => $image ?? false, 'link' => $link, 'ratio' => $appearance['ratio'] ?? '16:9', 'context' => ['archive', 'archive.list', 'archive.list.block'], 'classList' => ['t-archive-block', 'u-height--100']])

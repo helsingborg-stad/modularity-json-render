@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace ModularityJsonRender\Api;
 
+use ComponentLibrary\Integrations\Image\Image;
+use ComponentLibrary\Integrations\Image\ImageInterface;
+use Municipio\Integrations\Component\ImageFocusResolver;
+use Municipio\Integrations\Component\ImageResolver;
 use WpService\WpService;
 
 final class ImageSideload
@@ -24,15 +28,32 @@ final class ImageSideload
     }
 
     /** Preserve direct browser images on sites that have not enabled imports. */
-    public function resolve(string $url, int $columns, bool $queue): ?string
+    public function resolve(string $url, int $columns, bool $queue, ?string $alt = null): ImageInterface|string|null
     {
         if (!$this->enabled()) return $url;
         if (!ImageDownload::allowed($url, $this->hosts)) return null;
         $hash = hash('sha256', $url);
         $id = $this->attachment($hash);
         if ($id) {
-            $width = [1 => 1920, 2 => 1280, 3 => 960, 4 => 768][$columns] ?? 960;
             $meta = $this->wp->wpGetAttachmentMetadata($id);
+            $maxWidth = min(self::MAX_EDGE, (int) ($meta['width'] ?? 0));
+            if ($maxWidth > 0 && class_exists(Image::class) && class_exists(ImageResolver::class) && class_exists(ImageFocusResolver::class)) {
+                // Use the same candidate sizes, focus handling and placeholder as PostObject::getImage().
+                $size = [$maxWidth, false];
+                // Alternative text belongs to this occurrence, not the shared attachment.
+                $resolver = new class ($alt) extends ImageResolver {
+                    public function __construct(private ?string $alt) {}
+                    public function getImageAltText(int $id): ?string
+                    {
+                        return $this->alt ?? parent::getImageAltText($id);
+                    }
+                };
+                return Image::factory($id, $size, $resolver, new ImageFocusResolver([
+                    'id' => $id,
+                    'ratio' => $size,
+                ]));
+            }
+            $width = [1 => 1920, 2 => 1280, 3 => 960, 4 => 768][$columns] ?? 960;
             if (($meta['width'] ?? 0) <= $width) return $this->wp->wpGetAttachmentUrl($id) ?: null;
             // Municipio builds ImageContract in its image_downsize filter.
             $src = $this->wp->wpGetAttachmentImageSrc($id, [$width, false]);
@@ -86,7 +107,7 @@ final class ImageSideload
         $mime = $this->wp->wpGetImageMime($file);
         if (!isset(self::TYPES[$mime])) return;
         $size = $this->wp->wpGetimagesize($file);
-        if (!$size || min($size[0], $size[1]) < 1 || max($size[0], $size[1]) > 12000 || $size[0] * $size[1] > 16000000) return;
+        if (!$size || min($size[0], $size[1]) < 1 || max($size[0], $size[1]) > 12000 || $size[0] * $size[1] > 24000000) return;
         $editor = $this->wp->wpGetImageEditor($file);
         if ($editor instanceof \WP_Error) return;
         if ($editor->maybe_exif_rotate() instanceof \WP_Error) return;

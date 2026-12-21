@@ -15,7 +15,9 @@ class HtmlTransformer {
             foreach ($data as $index => $item) {
                 $url = $item['appearance']['image'] ?? null;
                 if ($url) {
-                    $data[$index]['appearance']['image'] = $images->resolve($url, $columns, $this->queueImages);
+                    $data[$index]['appearance']['resolvedImage'] = $images->resolve(
+                        $url, $columns, $this->queueImages, $item['appearance']['imageAlt'] ?? null
+                    );
                 }
             }
             return modularity_json_renderer_render_blade_view('visual-items', ['items' => $data, 'view' => $view, 'columns' => $columns]);
