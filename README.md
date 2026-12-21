@@ -164,7 +164,7 @@ JSON_RENDER_LOGIN='https://example.test/wp-login.php' \
 JSON_RENDER_ADMIN='https://example.test/wp-admin/' \
 JSON_RENDER_USER='test-editor' \
 JSON_RENDER_PASSWORD="$TEST_EDITOR_PASSWORD" \
-npm test
+npm run test:wordpress
 ```
 
 Use the URLs WordPress generates for the test site. Subdirectory and multisite installations may have different login and admin paths. The browser test publishes a temporary module and checks ten layout variants, component styles, image policy, client filtering, pagination, keyboard tabs, API parameters and recovery from failed requests.
@@ -173,4 +173,24 @@ Number formatting uses the site locale. Percent formatting adds a percent sign t
 
 Fields appear as a list, with selected fields first. Use the arrows to change their display order and expand a selected row to edit its label and formatting. For layouts that support images, a field containing an absolute HTTP or HTTPS image URL can be selected as the item image; invalid image values are omitted for that record.
 
-When WP Security is active, JSON Render adds exact HTTP(S) image origins to `img-src` for published visual modules present on the rendered page, including asynchronous results. Source rules are applied first. Image data is cached for up to 60 seconds between page and REST requests; changes at the API can take that long to appear. At most 100 distinct origins and 3,500 bytes of origins are added per page; images beyond that limit may be blocked. This does not change `connect-src` or add wildcard domains.
+## Optimising external images
+
+By default, the browser loads mapped HTTP(S) images directly. JSON Render adds exact image origins to WP Security's `img-src` for published modules. It no longer probes arbitrary image URLs on the server. If an image redirects, configure the destination in the site's CSP or use its final URL.
+
+To opt into local media, set the exact public image hostnames in a site plugin. Only approve dedicated hosts you trust to serve public images. The API response and block editor cannot change this list.
+
+```php
+add_filter('Modularity/JsonRender/ImageHosts', static fn () => [
+    'images.example.org',
+]);
+```
+
+With a nonempty list, JSON Render only displays imported images from those hosts and leaves CSP unchanged. Use HTTPS on the default port, without credentials, redirects or fragments. The worker needs PHP 8.2+, cURL, public IPv4 DNS, WordPress image editing support and working WP-Cron. It connects directly to a validated public IP with normal TLS verification. Proxy-only environments should leave imports disabled.
+
+Published results schedule background imports. Until an image is ready, the record renders without it. Gutenberg preview only reads existing imports. A site can queue approximately 60 new URLs per hour. Failed imports can be retried on a later view after an hour.
+
+The worker accepts JPEG, PNG and WebP files up to 8 MiB, 16 megapixels and 12,000 pixels per edge. It re-encodes each image with a maximum long edge of 1,920 pixels before calling WordPress media_handle_sideload through wpService. Municipio ImageConvert supplies variants at 1,920, 1,280, 960 or 768 pixels for one to four columns. Smaller originals keep their dimensions.
+
+A full URL identifies a reusable Media Library attachment on the current site. Use stable public URLs, versioned when contents change. Avoid signed or sensitive URLs since WP-Cron stores job arguments. Removing a block does not delete shared media. Delete obsolete attachments from the Media Library when no longer needed.
+
+On a disposable WordPress site with Municipio, GD and this plugin active, run `wp eval-file wp-content/plugins/modularity-json-render/tests/sideload.php` to test the queue, import, rendering and reuse with a generated image.

@@ -53,7 +53,7 @@ class JsonRender extends \Modularity\Module
                 $raw = (new FetchData($config, $wp))->fetchCached();
                 $extract = new ExtractData($config, $raw);
                 $data = array_merge($data, $query->clientData($extract));
-                $html = (new HtmlTransformer())->transform($extract->extract(), $config);
+                $html = (new HtmlTransformer($wp, get_post_status($id) === 'publish'))->transform($extract->extract(), $config);
                 $tags = new \WP_HTML_Tag_Processor($html);
                 while ($tags->next_tag()) {
                     if ($tags->get_attribute('data-json-record-index') !== null) {

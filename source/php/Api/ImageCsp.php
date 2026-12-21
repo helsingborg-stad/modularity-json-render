@@ -37,9 +37,11 @@ class ImageCsp
 
     public function filter(array $directives): array
     {
+        if (!$this->moduleIds || (new ImageSideload($this->wpService))->enabled()) {
+            return $directives;
+        }
         $origins = [];
         $originBytes = 0;
-        $redirectChecked = [];
         foreach (array_keys($this->moduleIds) as $id) {
             if (get_post_type($id) !== 'mod-json-render' || get_post_status($id) !== 'publish') {
                 continue;
@@ -61,14 +63,6 @@ class ImageCsp
             foreach ($extractor->getRows() as $row) {
                 $imageUrl = $extractor->getField($row, $map['appearance']['image']);
                 $origin = self::origin($imageUrl);
-                if ($origin !== null && !isset($redirectChecked[$origin])) {
-                    $redirectChecked[$origin] = true;
-                    $destination = $this->redirectOrigin($imageUrl);
-                    if ($destination !== null && $originBytes + strlen($destination) + 1 <= 3500) {
-                        $origins[$destination] = true;
-                        $originBytes += strlen($destination) + 1;
-                    }
-                }
                 if ($origin !== null && !isset($origins[$origin]) && $originBytes + strlen($origin) + 1 <= 3500) {
                     $origins[$origin] = true;
                     $originBytes += strlen($origin) + 1;
@@ -84,27 +78,6 @@ class ImageCsp
         $existing = is_array($directives['img-src'] ?? null) ? $directives['img-src'] : [];
         $directives['img-src'] = array_values(array_unique(array_merge(array_diff($existing, ["'none'"]), array_keys($origins))));
         return $directives;
-    }
-
-    private function redirectOrigin(string $url): ?string
-    {
-        $key = 'mjr_img_redirect_' . hash('sha256', $url);
-        $cached = get_transient($key);
-        if (is_string($cached)) {
-            return $cached !== '' ? $cached : null;
-        }
-        $response = wp_safe_remote_head($url, ['timeout' => 3, 'redirection' => 0]);
-        $status = wp_remote_retrieve_response_code($response);
-        $location = wp_remote_retrieve_header($response, 'location');
-        $destination = null;
-        if ($status >= 300 && $status < 400 && is_string($location) && $location !== '') {
-            $resolved = \WP_Http::make_absolute_url($location, $url);
-            if (is_string($resolved) && wp_http_validate_url($resolved)) {
-                $destination = self::origin($resolved);
-            }
-        }
-        set_transient($key, $destination ?? '', 300);
-        return $destination;
     }
 
     public static function origin(mixed $url): ?string

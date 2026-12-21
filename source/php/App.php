@@ -9,6 +9,7 @@ use ModularityJsonRender\Api\ArchiveQuery;
 use ModularityJsonRender\Api\FetchData;
 use ModularityJsonRender\Api\HtmlTransformer;
 use ModularityJsonRender\Api\ImageCsp;
+use ModularityJsonRender\Api\ImageSideload;
 use Municipio\Api\RestApiEndpointsRegistry;
 use WpService\WpService;
 use WpUtilService\Features\Enqueue\EnqueueManager;
@@ -19,6 +20,9 @@ class App
         private WpService $wpService,
         private EnqueueManager $wpEnqueue,
     ) {
+        $this->wpService->addAction(ImageSideload::HOOK, function (string $url): void {
+            (new ImageSideload($this->wpService))->import($url);
+        });
         $imageCsp = new ImageCsp($this->wpService);
         add_filter('Website/HTML/output', [$imageCsp, 'capture'], 9);
         add_filter('WpSecurity/Csp', [$imageCsp, 'filter']);
@@ -119,7 +123,7 @@ JS, 'before');
                 $raw = (new FetchData($config, $this->wpService))->fetch();
             }
             $items = (new ExtractData($config, $raw))->extract();
-            $data['previewRows'] = (new HtmlTransformer())->transform(array_slice($items, 0, 5), $config);
+            $data['previewRows'] = (new HtmlTransformer($this->wpService, false))->transform(array_slice($items, 0, 5), $config);
         }
         return $data;
     }

@@ -102,7 +102,7 @@ class Endpoint extends RestApiEndpoint
         $items = $data->extract();
         $total = $query->total($data, $raw);
         return new WP_REST_Response([
-            'html' => (new HtmlTransformer())->transform($items, $config),
+            'html' => (new HtmlTransformer($this->wpService))->transform($items, $config),
             'count' => count($items),
             'total' => $total,
             'next' => $query->paged && ($total !== null ? $page * $query->size < $total : count($items) >= $query->size),
@@ -140,7 +140,7 @@ class Endpoint extends RestApiEndpoint
         $data = (new ExtractData($config, $rawData))->extract();
 
         if ($request->get_param('html') !== null) {
-            $data = (new HtmlTransformer())->transform($data, $config);
+            $data = (new HtmlTransformer($this->wpService, get_post_status($id) === 'publish'))->transform($data, $config);
         }
         
         return new WP_REST_Response($data, 200);
