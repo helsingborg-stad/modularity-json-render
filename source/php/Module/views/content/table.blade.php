@@ -21,5 +21,6 @@
                 'data-js-pagination-container' => true
             ]
         ])
+            {!! $previewRows ?? '' !!}
         @endtable__body
 @endtable

@@ -1,8 +1,6 @@
 <?php
 
 namespace ModularityJsonRender\Api;
-use ModularityJsonRender\Api\ExtractDataInterface;
-use WpService\WpService;
 
 class ExtractData implements ExtractDataInterface
 {
@@ -13,70 +11,134 @@ class ExtractData implements ExtractDataInterface
 
     public function extract(): array
     {
-        $fieldMap = $this->config->getFieldMap();
-        $extractedSpecifiedData = $this->extractWantedData($fieldMap);
-        $mappedHeadingLocation = $this->mapDataLocations($fieldMap['heading'] ?? []);
-        $mappedContentLocation = $this->mapDataLocations($fieldMap['content'] ?? []);
-        $mappedData = $this->mapData($extractedSpecifiedData, $mappedContentLocation, $mappedHeadingLocation);
+        $map = $this->config->getFieldMap();
+        $pointer = ($map['pathFormat'] ?? null) === 'pointer';
+        $rows = $this->getRows();
 
-        return $mappedData;
-    }
-
-    private function mapData(
-        array $extractedSpecifiedData,
-        array $mappedContentLocation,
-        array $mappedHeadingLocation
-    ): array
-    {
-        $mappedData = [];
-
-        foreach ($extractedSpecifiedData as $item) {
-            $mappedItem = [];
-
-            foreach ($mappedHeadingLocation as $heading) {
-                $mappedItem['heading'][] = [
-                    'label' => $heading['label'],
-                    'prefix' => $heading['prefix'] ?? null,
-                    'suffix' => $heading['suffix'] ?? null,
-                    'value' => empty($heading['location'])
-                        ? null
-                        : $this->getValueByLocation(
-                            $item,
-                            $heading['location']
-                        ),
-                ];
+        $mapped = [];
+        foreach ($rows as $item) {
+            if (!is_array($item) && !$pointer) {
+                continue;
             }
 
-            $mappedItem['content'] = [];
-
-            foreach ($mappedContentLocation as $content) {
-                if (empty($content['location'])) {
-                    continue;
-                }
-
-                $mappedItem['content'][] = [
-                    'label' => $content['label'],
-                    'prefix' => $content['prefix'] ?? null,
-                    'suffix' => $content['suffix'] ?? null,
-                    'value' => $this->getValueByLocation(
-                        $item,
-                        $content['location']
-                    ),
-                ];
-            }
-
-            $mappedData[] = $mappedItem;
+            $mapped[] = $this->mapRecord($item, $map, $pointer);
         }
 
-        return $mappedData;
+        return $mapped;
     }
 
-    private function getValueByLocation(array $item, array $location): mixed
+    public function mapRecord(mixed $item, array $map, bool $pointer): array
     {
-        $value = $item;
+        $headings = $this->mapFields($item, $map['heading'] ?? [], $pointer, true);
+        $row = $headings === [] ? [] : ['heading' => $headings];
+        $row['content'] = $this->mapFields($item, $map['content'] ?? [], $pointer, false);
 
-        foreach ($location as $key) {
-            if (!isset($value[$key])) {
+        $appearance = $map['appearance'] ?? [];
+        if ($pointer && is_array($appearance) && $appearance !== []) {
+            foreach (['image', 'imageAlt', 'link'] as $key) {
+                if (isset($appearance[$key])) {
+                    $value = $this->getField($item, $appearance[$key]);
+                    if (is_string($value) && ($key !== 'image' || (filter_var($value, FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)))) {
+                        $row['appearance'][$key] = $value;
+                    }
+                }
+            }
+            if (isset($appearance['ratio'])) {
+                $row['appearance']['ratio'] = $appearance['ratio'];
+            }
+        }
+
+        return $row;
+    }
+
+    public function getRows(): array
+    {
+        $map = $this->config->getFieldMap();
+        $pointer = ($map['pathFormat'] ?? null) === 'pointer';
+        $collection = $map['itemContainer'] ?? '';
+        $rows = $this->data;
+
+        if (is_string($collection) && $collection !== '') {
+            $rows = $this->getValue($rows, $pointer ? $this->pointerParts($collection) : [$collection]);
+        }
+
+        if (!is_array($rows) || $rows === []) {
+            return [];
+        }
+
+        if ($pointer && !array_is_list($rows)) {
+            $rows = [$rows];
+        }
+
+        $rules = $map['rules'] ?? [];
+        if (is_array($rules) && $rules !== []) {
+            $rows = array_values(array_filter($rows, function ($row) use ($rules) {
+                foreach ($rules as $rule) {
+                    $value = $this->getField($row, $rule['path']);
+                    $expected = $rule['value'];
+                    if (!is_scalar($value)) return false;
+                    $matches = match ($rule['operator']) {
+                        'equals' => (string) $value === $expected,
+                        'not_equals' => (string) $value !== $expected,
+                        'contains' => stripos((string) $value, $expected) !== false,
+                        'greater' => is_numeric($value) && is_numeric($expected) && (float) $value > (float) $expected,
+                        'less' => is_numeric($value) && is_numeric($expected) && (float) $value < (float) $expected,
+                        default => false,
+                    };
+                    if (!$matches) return false;
+                }
+                return true;
+            }));
+        }
+        return $rows;
+    }
+
+    public function getField(mixed $row, string $path): mixed
+    {
+        return $this->getValue($row, $this->pointerParts($path));
+    }
+
+    private function mapFields(mixed $item, mixed $fields, bool $pointer, bool $keepEmpty): array
+    {
+        $mapped = [];
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            $path = $field['item']['value'] ?? null;
+            $hasPath = is_string($path) && ($pointer || $path !== '');
+            if (!$hasPath && !$keepEmpty) {
+                continue;
+            }
+
+            $value = $hasPath
+                ? $this->getValue($item, $pointer ? $this->pointerParts($path) : explode('.', $path))
+                : null;
+
+            $mapped[] = [
+                'label' => $field['heading'] ?? '',
+                'prefix' => $field['prefix'] ?? null,
+                'suffix' => $field['suffix'] ?? null,
+                'value' => (new ValueFormatter())->formatValue($value, $field['dateFormat'] ?? '', $field['formatters'] ?? []),
+            ];
+        }
+
+        return $mapped;
+    }
+
+    private function pointerParts(string $pointer): array
+    {
+        if ($pointer === '') {
+            return [];
+        }
+
+        return array_map(
+            static fn (string $part): string => str_replace(['~1', '~0'], ['/', '~'], $part),
+            explode('/', substr($pointer, 1))
+        );
+    }
+
+    private function getValue(mixed $value, array $parts): mixed
+    {
+        foreach ($parts as $key) {
+            if (!is_array($value) || !array_key_exists($key, $value)) {
                 return null;
             }
 
@@ -86,37 +148,4 @@ class ExtractData implements ExtractDataInterface
         return $value;
     }
 
-    private function mapDataLocations(array $field): array
-    {
-        $mappedItems = [];
-        foreach ($field as  $item) {
-            $label = $item['heading'] ?? '';
-            $location = !empty($item['item']['value']) ? explode('.', $item['item']['value']) : [];
-            $prefix = array_key_exists('prefix', $item) ? $item['prefix'] : null;
-            $suffix = array_key_exists('suffix', $item) ? $item['suffix'] : null;
-
-            $mappedItems[] = [
-                'label' => $label,
-                'prefix' => $prefix,
-                'suffix' => $suffix,
-                'location' => $location,
-            ];
-        }
-
-
-        return $mappedItems;
-    }
-
-    private function extractWantedData(array $fieldMap): array
-    {
-        if (empty($fieldMap['itemContainer'])) {
-            return $this->data;
-        }
-
-        if (!isset($this->data[$fieldMap['itemContainer']])) {
-            return [];
-        }
-
-        return $this->data[$fieldMap['itemContainer']];
-    }
 }

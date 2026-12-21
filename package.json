@@ -1,0 +1,11 @@
+{
+  "name": "modularity-json-render-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/wordpress.test.mjs",
+    "test:wordpress": "node --test tests/wordpress.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1"
+  }
+}

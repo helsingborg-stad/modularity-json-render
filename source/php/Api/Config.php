@@ -7,23 +7,147 @@ use WpService\WpService;
 
 class Config implements ConfigInterface
 {
-    public function __construct(private WpService $wpService, private string $id)
-    {}
+    public const VISUAL_VIEWS = ['card', 'box', 'block', 'collection', 'compressed', 'newsitem'];
+    public const VIEWS = ['list', 'table', 'accordion', 'accordiontable', 'card', 'box', 'block', 'collection', 'compressed', 'newsitem'];
+
+    public function __construct(private WpService $wpService, private string $id, private ?array $settings = null)
+    {
+    }
+
+    public static function forPost(WpService $wpService, int $id, ?array $previewSettings = null): self
+    {
+        if ($previewSettings !== null) {
+            return new self($wpService, (string) $id, $previewSettings);
+        }
+
+        if ($id <= 0) {
+            return new self($wpService, (string) $id);
+        }
+
+        $content = $wpService->getPostField('post_content', $id, 'raw');
+        $blocks = is_string($content) ? parse_blocks(trim($content)) : [];
+        $block = $blocks[0] ?? [];
+        $settings = ($block['blockName'] ?? null) === 'acf/mod-json-render'
+            ? ($block['attrs']['jsonRenderSettings'] ?? null)
+            : null;
+
+        return new self($wpService, (string) $id, is_array($settings) ? $settings : null);
+    }
 
     public function getUrl(): string
     {
-        return $this->wpService->getPostMeta($this->id, 'json_url', true);
+        $url = $this->settings !== null
+            ? ($this->settings['url'] ?? '')
+            : $this->wpService->getPostMeta($this->id, 'json_url', true);
+
+        return is_string($url) ? $url : '';
     }
 
     public function getView(): string
     {
-        return $this->wpService->getPostMeta($this->id, 'view', true);
+        $view = $this->settings !== null
+            ? ($this->settings['view'] ?? '')
+            : $this->wpService->getPostMeta($this->id, 'view', true);
+
+        return in_array($view, self::VIEWS, true) ? $view : '';
+    }
+
+    public function getColumns(): int
+    {
+        return min(4, max(1, (int) ($this->settings['columns'] ?? 3)));
+    }
+
+    public function getExplorer(): array
+    {
+        $settings = $this->settings['explorer'] ?? [];
+        return is_array($settings) && !empty($settings['enabled']) ? $settings : [];
     }
 
     public function getFieldMap(): array
     {
+        if ($this->settings !== null) {
+            $map = $this->settings['fieldMap'] ?? [];
+            if (!is_array($map)) {
+                return [];
+            }
+
+            return [
+                'pathFormat' => 'pointer',
+                'itemContainer' => is_string($map['itemContainer'] ?? null) ? $map['itemContainer'] : '',
+                'heading' => self::normalizeFields($map['heading'] ?? []),
+                'content' => self::normalizeFields($map['content'] ?? []),
+                'appearance' => self::normalizeAppearance($map['appearance'] ?? []),
+                'rules' => self::normalizeRules($map['rules'] ?? []),
+            ];
+        }
+
         $fieldmap = $this->wpService->getPostMeta($this->id, 'fieldmap', true);
 
+        return self::decodeFieldMap($fieldmap);
+    }
+
+    private static function normalizeRules(mixed $rules): array
+    {
+        $rules = array_values(array_filter(is_array($rules) ? array_slice($rules, 0, 20) : [], static fn ($rule) =>
+            is_array($rule) && is_string($rule['path'] ?? null) && str_starts_with($rule['path'], '/')
+            && in_array($rule['operator'] ?? null, ['equals', 'not_equals', 'contains', 'greater', 'less'], true)
+            && is_string($rule['value'] ?? null)));
+        foreach ($rules as &$rule) {
+            if (is_string($rule['valueEncoded'] ?? null)) {
+                $decoded = base64_decode($rule['valueEncoded'], true);
+                if ($decoded !== false) {
+                    $rule['value'] = $decoded;
+                }
+            }
+        }
+        return $rules;
+    }
+
+    private static function normalizeAppearance(mixed $appearance): array
+    {
+        if (!is_array($appearance)) {
+            return [];
+        }
+
+        $paths = [];
+        foreach (['image', 'imageAlt', 'link'] as $name) {
+            $value = $appearance[$name] ?? null;
+            if (is_string($value) && str_starts_with($value, '/')) {
+                $paths[$name] = $value;
+            }
+        }
+
+        if (in_array($appearance['ratio'] ?? null, ['1:1', '4:3', '12:16', '16:9'], true)) {
+            $paths['ratio'] = $appearance['ratio'];
+        }
+
+        return $paths;
+    }
+
+    private static function normalizeFields(mixed $fields): array
+    {
+        $normalized = [];
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            $path = $field['item']['value'] ?? null;
+            if (!is_string($path) || ($path !== '' && !str_starts_with($path, '/'))) {
+                continue;
+            }
+
+            $normalized[] = [
+                'item' => ['value' => $path],
+                'heading' => is_string($field['heading'] ?? null) ? $field['heading'] : '',
+                'prefix' => is_string($field['prefix'] ?? null) ? $field['prefix'] : '',
+                'suffix' => is_string($field['suffix'] ?? null) ? $field['suffix'] : '',
+                'dateFormat' => is_string($field['dateFormat'] ?? null) ? $field['dateFormat'] : '',
+                'formatters' => array_values(array_filter(is_array($field['formatters'] ?? null) ? array_slice($field['formatters'], 0, 10) : [], 'is_string')),
+            ];
+        }
+
+        return $normalized;
+    }
+
+    public static function decodeFieldMap(mixed $fieldmap): array
+    {
         if (!is_string($fieldmap)) {
             return [];
         }

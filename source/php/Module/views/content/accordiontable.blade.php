@@ -8,5 +8,6 @@
         ]
     ])
         <!-- Container for fetched data -->
+        {!! $previewRows ?? '' !!}
     @endelement
 @endaccordion

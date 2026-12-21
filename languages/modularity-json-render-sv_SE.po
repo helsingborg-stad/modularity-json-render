@@ -233,3 +233,402 @@ msgstr ""
 
 #~ msgid "Below is a summary of the data settings."
 #~ msgstr "Nedan visas en sammanfattning av informationsinställningarna."
+
+msgid "Choose where the information should appear, then click a field below. You can also drag a field onto the preview."
+msgstr "Välj var informationen ska visas och klicka sedan på ett fält nedan. Du kan också dra ett fält till förhandsvisningen."
+
+msgid "No matching fields found. Try another search or record."
+msgstr "Inga fält hittades. Prova en annan sökning eller en annan post."
+
+msgid "Your selection"
+msgstr "Dina val"
+
+msgid "Load data and choose a collection containing records to continue."
+msgstr "Läs in data och välj en samling med poster för att fortsätta."
+
+msgid "Choose how the records will look on the page."
+msgstr "Välj hur posterna ska se ut på sidan."
+
+msgid "Images and appearance"
+msgstr "Bilder och utseende"
+
+msgid "Optional: let visitors filter or group the records that remain after your source rules."
+msgstr "Valfritt: låt besökare filtrera eller gruppera de poster som återstår efter dina urvalsregler."
+
+msgid "Filter source records"
+msgstr "Välj vilka poster som visas"
+
+msgid "Only records matching every rule are shown. Visitors cannot change these rules."
+msgstr "Endast poster som uppfyller alla regler visas. Besökare kan inte ändra reglerna."
+
+msgid "Field"
+msgstr "Fält"
+
+msgid "Condition"
+msgstr "Villkor"
+
+msgid "is exactly"
+msgstr "är exakt"
+
+msgid "is not"
+msgstr "är inte"
+
+msgid "contains"
+msgstr "innehåller"
+
+msgid "is greater than"
+msgstr "är större än"
+
+msgid "is less than"
+msgstr "är mindre än"
+
+msgid "Remove rule"
+msgstr "Ta bort regel"
+
+msgid "Add rule"
+msgstr "Lägg till regel"
+
+msgid "Where should this information appear?"
+msgstr "Var ska informationen visas?"
+
+msgid "Load an API URL in the block settings, then choose the fields to show."
+msgstr "Läs in en API-adress i blockets inställningar och välj sedan vilka fält som ska visas."
+
+msgid "Count"
+msgstr "Antal"
+
+msgid "Individual records"
+msgstr "Enskilda poster"
+
+msgid "The API returned more than 10,000 records. Narrow the source query to use interactive results."
+msgstr "API:et returnerade fler än 10 000 poster. Begränsa källans fråga för att använda interaktiva resultat."
+
+msgid "Display data from a JSON API."
+msgstr "Visa data från ett JSON-API."
+
+msgid "Filter records"
+msgstr "Filtrera poster"
+
+msgid "Reset filters"
+msgstr "Återställ filter"
+
+msgid "All"
+msgstr "Alla"
+
+msgid "Minimum group size"
+msgstr "Minsta gruppstorlek"
+
+msgid "Group by"
+msgstr "Gruppera efter"
+
+msgid "group"
+msgstr "grupp"
+
+msgid "groups"
+msgstr "grupper"
+
+msgid "record"
+msgstr "post"
+
+msgid "records"
+msgstr "poster"
+
+msgid "Loading results…"
+msgstr "Läser in resultat…"
+
+msgid "No results match the selection."
+msgstr "Inga resultat matchar urvalet."
+
+msgid "Results could not be loaded."
+msgstr "Resultaten kunde inte läsas in."
+
+msgid "Sort by"
+msgstr "Sortera efter"
+
+msgid "Ascending"
+msgstr "Stigande"
+
+msgid "Descending"
+msgstr "Fallande"
+
+msgid "Showing the first %s matching records."
+msgstr "Visar de första %s matchande posterna."
+
+msgid "Connect a JSON source"
+msgstr "Anslut en JSON-källa"
+
+msgid "API URL"
+msgstr "API-adress"
+
+msgid "Load data"
+msgstr "Läs in data"
+
+msgid "Loading data…"
+msgstr "Läser in data…"
+
+msgid "Data loaded. Select a collection and map its fields."
+msgstr "Data har lästs in. Välj en samling och vilka fält som ska visas."
+
+msgid "Load the new URL to refresh the sample."
+msgstr "Läs in den nya adressen för att uppdatera exemplet."
+
+msgid "Enter a valid HTTP or HTTPS API URL."
+msgstr "Ange en giltig API-adress som börjar med HTTP eller HTTPS."
+
+msgid "Could not load a JSON object or array from this URL."
+msgstr "Kunde inte läsa in JSON-data från adressen."
+
+msgid "Configure the output"
+msgstr "Välj visning"
+
+msgid "Record collection"
+msgstr "Postsamling"
+
+msgid "Whole response"
+msgstr "Hela svaret"
+
+msgid "Display style"
+msgstr "Visningssätt"
+
+msgid "Card"
+msgstr "Kort"
+
+msgid "Box"
+msgstr "Ruta"
+
+msgid "Block"
+msgstr "Block"
+
+msgid "Number of columns"
+msgstr "Antal kolumner"
+
+msgid "Public image URL field"
+msgstr "Fält för publik bildadress"
+
+msgid "Image alternative text field"
+msgstr "Fält för bildens alternativtext"
+
+msgid "Public link URL field"
+msgstr "Fält för publik länkadress"
+
+msgid "Image ratio"
+msgstr "Bildförhållande"
+
+msgid "Collection"
+msgstr "Samling"
+
+msgid "Compressed"
+msgstr "Kompakt"
+
+msgid "News item"
+msgstr "Nyhet"
+
+msgid "Sample record"
+msgstr "Exempelpost"
+
+msgid "Record %1$s of %2$s"
+msgstr "Post %1$s av %2$s"
+
+msgid "Previous record"
+msgstr "Föregående post"
+
+msgid "Next record"
+msgstr "Nästa post"
+
+msgid "Find a field"
+msgstr "Sök efter ett fält"
+
+msgid "Showing 20 fields. Search to find other fields."
+msgstr "Visar 20 fält. Sök för att hitta fler."
+
+msgid "Map fields to"
+msgstr "Visa fält som"
+
+msgid "Add %s"
+msgstr "Lägg till %s"
+
+msgid "Drop a field to add a heading"
+msgstr "Släpp ett fält för att lägga till en rubrik"
+
+msgid "Drop a field to add details"
+msgstr "Släpp ett fält för att lägga till detaljer"
+
+msgid "Interactive results"
+msgstr "Interaktiva resultat"
+
+msgid "Enable filters and grouped results"
+msgstr "Aktivera filter och grupperade resultat"
+
+msgid "Allow individual records"
+msgstr "Tillåt enskilda poster"
+
+msgid "Visitors can see the individual values for mapped headings and details."
+msgstr "Besökare kan se enskilda värden för valda rubriker och detaljer."
+
+msgid "Public filters"
+msgstr "Filter för besökare"
+
+msgid "Hold Ctrl or Command to select more than one field."
+msgstr "Välj ett eller flera fält."
+
+msgid "Public label for %s"
+msgstr "Namn som besökare ser för %s"
+
+msgid "Group by tabs"
+msgstr "Gruppera med flikar"
+
+msgid "Statistics"
+msgstr "Statistik"
+
+msgid "Add statistic"
+msgstr "Lägg till statistik"
+
+msgid "Remove statistic"
+msgstr "Ta bort statistik"
+
+msgid "Calculation"
+msgstr "Beräkning"
+
+msgid "Decimal places"
+msgstr "Antal decimaler"
+
+msgid "Minimum"
+msgstr "Minsta värde"
+
+msgid "10th percentile"
+msgstr "10:e percentilen"
+
+msgid "Median"
+msgstr "Median"
+
+msgid "Mean"
+msgstr "Medelvärde"
+
+msgid "90th percentile"
+msgstr "90:e percentilen"
+
+msgid "Maximum"
+msgstr "Största värde"
+
+msgid "Choose a field"
+msgstr "Välj ett fält"
+
+msgid "Select a grouping field or allow individual records to display results."
+msgstr "Välj ett grupperingsfält eller tillåt enskilda poster för att visa resultat."
+
+msgid "A minimum group size does not anonymize data. Choose only fields and statistics approved for public release."
+msgstr "En minsta gruppstorlek anonymiserar inte data. Välj bara fält och statistik som får publiceras."
+
+msgid "Expanded content"
+msgstr "Utfällt innehåll"
+
+msgid "JSON field"
+msgstr "JSON-fält"
+
+msgid "Label"
+msgstr "Namn"
+
+msgid "Date format"
+msgstr "Datumformat"
+
+msgid "Add field"
+msgstr "Lägg till fält"
+
+msgid "Move up"
+msgstr "Flytta upp"
+
+msgid "Move down"
+msgstr "Flytta ned"
+
+msgid "Remove field"
+msgstr "Ta bort fält"
+
+msgid "Item"
+msgstr "Post"
+
+msgid "No groups meet the minimum size. Check the grouping fields and minimum."
+msgstr "Inga grupper uppfyller minsta storlek. Kontrollera grupperingsfälten och gränsen."
+
+msgid "Enable JavaScript to filter and sort these results."
+msgstr "Aktivera JavaScript för att filtrera och sortera resultaten."
+
+msgid "Details"
+msgstr "Detaljer"
+
+msgid "Reverse sort order"
+msgstr "Vänd sorteringsordningen"
+
+msgid "Add %s to %s"
+msgstr "Lägg till %s i %s"
+
+msgid "Remove %s from %s"
+msgstr "Ta bort %s från %s"
+
+msgid "To show the same field more than once, add another field and choose it."
+msgstr "För att visa samma fält flera gånger, lägg till ett fält och välj det igen."
+
+msgid "Formatting"
+msgstr "Formatering"
+
+msgid "Add formatter"
+msgstr "Lägg till formatering"
+
+msgid "Date and time"
+msgstr "Datum och tid"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Numbers"
+msgstr "Tal"
+
+msgid "Boolean"
+msgstr "Ja eller nej"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Time"
+msgstr "Tid"
+
+msgid "Remove surrounding spaces"
+msgstr "Ta bort inledande och avslutande blanksteg"
+
+msgid "Uppercase first character"
+msgstr "Stor första bokstav"
+
+msgid "Uppercase"
+msgstr "Versaler"
+
+msgid "Lowercase"
+msgstr "Gemener"
+
+msgid "Number"
+msgstr "Tal"
+
+msgid "Percent"
+msgstr "Procent"
+
+msgid "Currency (SEK)"
+msgstr "Valuta (SEK)"
+
+msgid "Yes or no"
+msgstr "Ja eller nej"
+
+msgid "Example"
+msgstr "Exempel"
+
+msgid "Remove formatter"
+msgstr "Ta bort formatering"
+
+msgid "Image"
+msgstr "Bild"
+
+msgid "Invalid image URL"
+msgstr "Ogiltig bildadress"
+
+msgid "Add another %s"
+msgstr "Lägg till ytterligare ett %s"
+
+msgid "Settings"
+msgstr "Inställningar"

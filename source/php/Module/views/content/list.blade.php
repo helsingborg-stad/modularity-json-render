@@ -20,6 +20,7 @@
                 'data-js-mod-json-render-container' => $id
             ]
         ])
+            {!! $previewRows ?? '' !!}
         @endcollection
     @endif
 @endcard

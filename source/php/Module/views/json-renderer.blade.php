@@ -7,9 +7,13 @@
         @card([
         ])
             @includeWhen((!$hideTitle && !empty($postTitle)), 'partials.post-title')
-            @includeFirst(['content.' . $view, 'content.accordiontable'])
+            @if(!empty($explorer))
+                @include('content.explorer')
+            @else
+                @includeFirst(['content.' . $view, 'content.visual'])
+            @endif
         @endcard
-        @if(!empty($show_pagination))
+        @if(!empty($show_pagination) && empty($isJsonRenderPreview) && empty($explorer))
             @pagination([
                 'classList' => [
                     'u-margin__y--3',

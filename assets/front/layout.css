@@ -1,0 +1,15 @@
+.mjr-layout {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, calc((100% - (var(--mjr-columns, 3) - 1) * 1rem) / var(--mjr-columns, 3)))), 1fr));
+}
+.mjr-layout__item { min-inline-size: 0; overflow-wrap: anywhere; }
+.mjr-layout__details { padding: .75rem; }
+.mjr-layout__details dt { font-weight: 600; }
+.mjr-layout__details dd { margin: 0 0 .4rem; }
+.mjr-explorer .mjr-numeric,
+.mjr-explorer .mjr-numeric > .c-button { text-align: end; }
+.mjr-explorer .mjr-numeric > .c-button { margin-inline-start: auto; }
+.mjr-explorer .c-select__field-container,
+.mjr-explorer input[data-mjr-minimum] { min-block-size: 42px; }
+.mjr-explorer [data-mjr-results] { min-inline-size: 0; }

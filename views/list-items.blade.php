@@ -1,5 +1,5 @@
 @foreach($items as $item)
-    @if(!empty($item['heading'][0]))
+    @if(isset($item['heading'][0]) && $item['heading'][0] !== '')
         @collection__item([])
             @typography([
                 'element' => 'h3',

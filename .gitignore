@@ -1,7 +1,17 @@
 /*
 !/dist
 !/dist/**
+!/source
+/source/*
 !/source/php
 !/source/php/**
 !/assets
 !/assets/**
+!/tests
+!/tests/**
+!/package.json
+!/package-lock.json
+!/README.md
+
+!/views
+!/views/**
