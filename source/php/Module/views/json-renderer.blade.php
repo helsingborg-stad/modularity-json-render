@@ -1,22 +1,28 @@
 @if ($hasContent)
-    @if (empty($isJsonRenderPreview))
+    @if (empty($isJsonRenderPreview) && empty($archive))
         @include('async-assets')
     @endif
     @element([
-        'attributeList' => [
-            'data-js-pagination-target' => true,
-        ]
+        'attributeList' => empty($archive) ? ['data-js-pagination-target' => true] : []
     ])
-        @card([
-        ])
-            @includeWhen((!$hideTitle && !empty($postTitle)), 'partials.post-title')
-            @if(!empty($explorer))
-                @include('content.explorer')
-            @else
-                @includeFirst(['content.' . $view, 'content.visual'])
+        @if(!empty($archive) || in_array($view, \ModularityJsonRender\Api\Config::VISUAL_VIEWS, true))
+            @if(!$hideTitle && !empty($postTitle))
+                @typography(['element' => 'h2', 'classList' => ['u-margin__bottom--4']])
+                    {{ $postTitle }}
+                @endtypography
             @endif
-        @endcard
-        @if(!empty($show_pagination) && empty($isJsonRenderPreview) && empty($explorer))
+            @if(!empty($archive))
+                @include('content.archive')
+            @else
+                @include('content.visual')
+            @endif
+        @else
+            @card([])
+                @includeWhen((!$hideTitle && !empty($postTitle)), 'partials.post-title')
+                @include('content.' . $view)
+            @endcard
+        @endif
+        @if(!empty($show_pagination) && empty($isJsonRenderPreview) && empty($archive))
             @pagination([
                 'classList' => [
                     'u-margin__y--3',

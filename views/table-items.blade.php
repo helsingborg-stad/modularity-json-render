@@ -1,7 +1,7 @@
-@foreach($items as $item)
+@foreach($items as $index => $item)
     @table__row([
         'attributeList' => [
-            'data-js-pagination-item' => true
+            'data-json-record-index' => $index, 'data-js-pagination-item' => true
         ]
     ])
         @foreach($item['heading'] as $heading)

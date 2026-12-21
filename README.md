@@ -1,6 +1,6 @@
 # Modularity JSON Render
 
-Display JSON API records in WordPress as a list, table, accordion, or accordion table.
+Display JSON API records in WordPress using Municipio archive layouts and Gutenberg settings.
 
 ## Edit the plugin
 
@@ -18,28 +18,22 @@ The settings editor lives in `assets/admin/editor.js`. It uses WordPress’s nat
 
 ## Set up a module
 
-1. Enable JSON Render in the Modularity settings and open a JSON Render module. Select the module block to see its settings in the Gutenberg **Block** sidebar.
-2. Enter an HTTP or HTTPS API URL and select **Load data**. WordPress requests the URL, so the API does not need to grant browser CORS access.
-3. Choose the record collection and display style. Use **Add field** to map a heading or expanded content. Adjust labels, field order, prefixes, suffixes, and date formatting. The normal Gutenberg canvas renders a sample through the WordPress template.
-4. Save the module in WordPress and place it on a page using Modularity or the module shortcode.
+Enable JSON Render in Modularity. Select the module block and use the four panels in the Gutenberg sidebar.
 
-To edit a module from the frontend, sign in and open a page that displays the module with `frontend-edit=true` in the URL. Click the pencil on the JSON Render module. The editor dialog opens with the module block selected and its settings in the **Block** sidebar.
+1. **Data source** — enter an HTTP(S) URL and load the records. Select the collection when the response contains nested lists. Advanced rules restrict which records can appear for anyone.
+2. **Appearance** — choose a layout. List and table can expand to show details. Card and block offer an advanced image ratio.
+3. **Content** — use **Add data** to choose individual fields. Assign a title or columns first. Reorder the rows with the arrows and open a row to change its label, formatting and surrounding text. Open **Format** to add, move or remove up to ten steps. Each step uses the previous result. **Replace value** matches the entire string including case and whitespace. For example, replacing `ingenavgift` with `Gratis` leaves `ingenavgift idag` unchanged. **Value if empty** applies to missing, null and empty string values. Add a trim step first to handle whitespace. Formatting only affects display. Images require absolute HTTP(S) URLs. Gutenberg previews the result. Switching layouts preserves fields that the new view cannot show.
+4. **Search and filters** — enable search, filters, tabs or pagination as needed. Leave them off for static results. Save the module and place it on a page using Modularity or a module shortcode.
 
-WordPress saves new settings with the module block. Existing modules read their previous URL, view, and field map until you save changes in the block editor.
+## Visitor controls
 
-## Layouts and interactive results
+**Client** downloads the matching collection once and uses Municipio search and filter controls. Choose filter fields and name optional tabs for common searches or filter values. Use this mode for small public collections.
 
-Choose a graphic layout tile and use **Sample record** to browse the API response. Drag a value chip to headings or details in the canvas, or use **Map fields to** and click the chip. List, table and accordion layouts remain available alongside Card, Box, Block, Collection, Compressed and News item. The visual layouts use the same Municipio Component Library components and archive styles as PostLists. Set one to four columns and optionally map public image and link fields. Card and Block also offer image ratios.
+**Backend** fetches results from the API on each change. Set the search key, add fixed values or visitor filters, and configure page or offset keys under pagination. A dropdown can show descriptive labels while sending API codes. A tab can send multiple saved parameters. For example, a department tab can send `groupBy=department` and `period=2026`. The API must return the mapped fields and handle grouping, ordering, calculations and privacy thresholds. Keep the response structure consistent between tabs. The total path can point to a count such as `/total`.
 
-Use **Filter source records** to add rules that always apply before rendering and grouping. All rules must match. Text can match exactly, differ, or contain a value. Numeric values can be compared with greater-than and less-than conditions. These rules restrict the records displayed by this module and are not a security boundary for the upstream API.
+## Upgrading
 
-Open **Interactive results** to enable the explorer. Choose which categorical fields visitors can filter and which grouping tabs they can switch between. Filters combine, and Reset filters clears the selection and restores the configured minimum. Visitors can raise the minimum group size. The server applies it to both group counts and samples with valid numbers for each statistic. Add each statistic with its own API field, calculation, label and decimal precision. Percentiles use linear interpolation of sorted numeric values. Set up an age field with **Mean** and a salary field with **Minimum**, **10th percentile**, **Median**, **Mean**, **90th percentile**, and **Maximum** to make a distribution table.
-
-Enable **Allow individual records** only when the mapped heading and detail fields are approved for public release. The **Individual records** tab shows those mapped fields and applies the same filters. Card, Box, Block, Collection, Compressed and News item display those records in the chosen layout, with row sorting available through **Sort by**. Other layouts use a sortable table for individual records.
-
-Aggregate mode sends group labels, configured categorical filter choices, counts, and calculated results to the browser. The explorer’s public route does not send source records or unmapped fields. Source data remains available to authenticated module editors for mapping. A group-size floor does not anonymize sensitive data. Filter combinations and published statistics can still disclose information about individuals. Use an approved public source and field selection.
-
-The upstream JSON response is limited to 2 MiB. Interactive results reject sources over 10,000 records instead of calculating partial statistics. Group statistics use the full accepted source. A filter shows up to 500 choices with sufficient records, and the individual view shows the first 2,000 matching records with an on-screen limit notice. Use a narrower API query for larger datasets. The explorer reads the records from the supplied URL. If the upstream API paginates, configure a URL that returns the complete intended dataset.
+Old public record views retain their mappings. A statistics block with restricted individual results stays paused until an editor loads a new URL returning grouped data and maps the new fields. No database migration runs. Check previously configured fields before publishing.
 
 ## Run tests
 
@@ -58,11 +52,7 @@ JSON_RENDER_PASSWORD="$TEST_EDITOR_PASSWORD" \
 npm test
 ```
 
-Use the URLs WordPress generates for the test site. Subdirectory and multisite installations may have different login and admin paths. The test publishes a temporary module and checks the Gutenberg canvas while editing and the public HTML for ten layouts, plus filtering, grouping, thresholds, sorting, statistics and optional individual records after saving each configuration in WordPress.
-
-In the block sidebar, load an API URL and choose the collection and display style. In the sample record, choose a destination and click a field (or drag it to the preview). The selection summary helps when returning to the block; open a selected field to change its label or formatting. Source rules determine which records are included for everyone. Interactive results are optional and let visitors filter or group those remaining records. Select individual fields with the checkboxes; statistics are optional.
-
-Mapped fields can apply multiple formatters in order. Open a selected field, add transformations from the formatting menu, and reorder or remove them as needed. Existing date-format settings remain supported; filters and calculations continue to use source values.
+Use the URLs WordPress generates for the test site. Subdirectory and multisite installations may have different login and admin paths. The browser test publishes a temporary module and checks ten layout variants, component styles, image policy, client filtering, pagination, keyboard tabs, API parameters and recovery from failed requests.
 
 Number formatting uses the site locale. Percent formatting adds a percent sign to the supplied number (for example, 12 becomes 12.00% in English); it does not multiply by 100. Currency displays Swedish kronor. Date and time values are displayed in UTC.
 

@@ -11,6 +11,8 @@ add_filter('pre_http_request', static function ($preempt, $args, $url) {
         return new WP_Error('fixture_unavailable', 'Fixture endpoint is unavailable');
     }
 
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+    $url = explode('?', $url)[0];
     if (!in_array($url, ['https://json-render.invalid/catalog', 'https://json-render.invalid/statistics'], true)) {
         return $preempt;
     }
@@ -20,8 +22,8 @@ add_filter('pre_http_request', static function ($preempt, $args, $url) {
     }
 
     $entries = $url === 'https://json-render.invalid/catalog' ? [
-        ['name' => 'Ada & Co', 'image' => 'https://example.test/ada.jpg', 'updated' => '2025-01-02T03:04:00+02:00', 'stats' => ['stock.count' => 0], 'available' => false, 'note' => '<em>Plain text</em>'],
-        ['name' => 'Grace', 'image' => 'javascript:alert(1)', 'updated' => '2025-02-03T05:06:00Z', 'stats' => ['stock.count' => 12], 'available' => true, 'note' => 'In stock'],
+        ['name' => 'Ada & Co', 'fee' => 'ingenavgift', 'image' => 'https://example.test/ada.jpg', 'updated' => '2025-01-02T03:04:00+02:00', 'stats' => ['stock.count' => 0], 'available' => false, 'note' => '<em>Plain text</em>'],
+        ['name' => 'Grace', 'fee' => 'ingenavgift idag', 'image' => 'javascript:alert(1)', 'updated' => '2025-02-03T05:06:00Z', 'stats' => ['stock.count' => 12], 'available' => true, 'note' => 'In stock'],
     ] : [
         ['name' => 'Avery', 'image' => 'https://example.test/avery.jpg', 'department' => 'Culture', 'role' => 'Advisor', 'age' => 30, 'salary' => 30000, 'hidden' => 'private-data'],
         ['name' => 'Jordan', 'department' => 'Culture', 'role' => 'Advisor', 'age' => 40, 'salary' => 40000, 'hidden' => 'private-data'],
@@ -32,9 +34,14 @@ add_filter('pre_http_request', static function ($preempt, $args, $url) {
         ['name' => 'Casey', 'department' => 'Office', 'role' => 'Specialist', 'age' => 55, 'salary' => 55000, 'hidden' => 'private-data'],
     ];
 
+    if (isset($params['q'])) $entries = array_values(array_filter($entries, static fn ($row) => stripos($row['name'], $params['q']) !== false));
+    if (isset($params['dept'])) $entries = array_values(array_filter($entries, static fn ($row) => $row['department'] === $params['dept']));
+    if (($params['groupBy'] ?? '') === 'department') $entries = [['name' => 'Grouped by API']];
+    $total = count($entries);
+    if (isset($params['limit'])) $entries = array_slice($entries, (($params['page'] ?? 1) - 1) * $params['limit'], $params['limit']);
     return [
         'headers' => ['content-type' => 'application/json'],
-        'body' => wp_json_encode(['payload' => ['entries' => $entries]]),
+        'body' => wp_json_encode(['payload' => ['entries' => $entries], 'total' => $total]),
         'response' => ['code' => 200, 'message' => 'OK'],
         'cookies' => [],
     ];

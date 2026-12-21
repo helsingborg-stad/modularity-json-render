@@ -1,3 +1,7 @@
+@php
+    $archive = \ModularityJsonRender\Api\PostsList::available();
+    $columnClasses = \ModularityJsonRender\Api\PostsList::columns($columns ?? 3);
+@endphp
 @foreach($items as $index => $item)
     @php
         $primary = $item['heading'][0] ?? [];
@@ -7,15 +11,32 @@
         $imageUrl = esc_url_raw($appearance['image'] ?? '', ['https', 'http']);
         $link = esc_url_raw($appearance['link'] ?? '', ['https', 'http']);
         $image = $imageUrl ? ['src' => $imageUrl, 'alt' => $appearance['imageAlt'] ?? ''] : null;
-        $summary = esc_html(implode(' · ', array_map(static fn ($field) => ($field['prefix'] ?? '') . $field['value'] . ($field['suffix'] ?? ''), $details)));
+        $details = array_filter($details, static fn ($field) => !in_array($field['value'], [$imageUrl, $link], true));
+        $joinFields = static fn ($fields) => esc_html(implode(' · ', array_map(static fn ($field) => ($field['prefix'] ?? '') . $field['value'] . ($field['suffix'] ?? ''), $fields)));
+        $summary = $joinFields($details);
+        $metadata = $joinFields(array_filter($item['metadata'] ?? [], static fn ($field) => ($field['value'] ?? '') !== ''));
     @endphp
     @if($heading !== '' || $details !== [])
         @php($heading = $heading !== '' ? $heading : '—')
-        @if($view === 'card')
-            @card(['heading' => esc_html($heading), 'content' => $summary, 'link' => $link, 'image' => $image ?? false, 'ratio' => $appearance['ratio'] ?? '16:9', 'context' => ['archive', 'archive.list', 'archive.list.card'], 'containerAware' => true, 'classList' => ['u-height--100', 'mjr-layout__item'], 'attributeList' => ['data-js-pagination-item' => true, 'data-json-record-index' => $index]])
+        @if($archive && in_array($view, ['card', 'newsitem', 'block'], true))
+            @php($args = \ModularityJsonRender\Api\PostsList::item($heading, $summary, $link, $image, $appearance['ratio'] ?? '16:9', $metadata))
+            @if($view === 'card')
+                @php(ob_start())
+                @include('post.card', $args)
+                {!! \ModularityJsonRender\Api\PostsList::card(ob_get_clean(), $index, $columnClasses, $appearance['ratio'] ?? '16:9') !!}
+            @else
+                <div class="mjr-layout__item {{ $columnClasses }}" data-js-pagination-item data-json-record-index="{{ $index }}">
+                    @include('post.' . $view, $args)
+                    @if($view === 'block')
+                        @include('visual-details')
+                    @endif
+                </div>
+            @endif
+        @elseif($view === 'card')
+            @card(['heading' => esc_html($heading), 'content' => $summary, 'meta' => $metadata, 'link' => $link, 'image' => $image ?? false, 'ratio' => $appearance['ratio'] ?? '16:9', 'context' => ['archive', 'archive.list', 'archive.list.card'], 'containerAware' => true, 'classList' => ['u-height--100', 'mjr-layout__item', ...explode(' ', $columnClasses)], 'attributeList' => ['data-js-pagination-item' => true, 'data-json-record-index' => $index]])
             @endcard
         @else
-        <div class="mjr-layout__item" data-js-pagination-item data-json-record-index="{{ $index }}">
+        <div class="mjr-layout__item {{ $columnClasses }}" data-js-pagination-item data-json-record-index="{{ $index }}">
             @if($view === 'box')
                 @box(['heading' => esc_html($heading), 'image' => $image ?? false, 'link' => $link, 'content' => $summary, 'classList' => ['u-height--100']])
                 @endbox

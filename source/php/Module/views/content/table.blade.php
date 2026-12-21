@@ -17,7 +17,7 @@
         @endif
         @table__body([
             'attributeList' => [
-                'data-js-mod-json-render-container' => $id,
+                'data-js-mod-json-render-container' => empty($archive) ? $id : false,
                 'data-js-pagination-container' => true
             ]
         ])

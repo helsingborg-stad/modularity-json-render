@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
 const { JSON_RENDER_SITE: site, JSON_RENDER_LOGIN: login, JSON_RENDER_ADMIN: admin, JSON_RENDER_USER: user, JSON_RENDER_PASSWORD: password } = process.env;
-test('Swedish editor presents the sample picker', { timeout: 90000 }, async () => {
+test('Swedish editor maps fields in one list and switches filtering modes', { timeout: 90000 }, async () => {
     const browser = await chromium.launch({ channel: process.env.JSON_RENDER_BROWSER_CHANNEL });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(20000);
@@ -14,59 +14,40 @@ test('Swedish editor presents the sample picker', { timeout: 90000 }, async () =
         await page.goto(url.href, { waitUntil: 'networkidle' }); await page.locator('#user_login').fill(user); await page.locator('#user_pass').fill(password);
         await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#wp-submit').click()]);
         await page.goto(target.href, { waitUntil: 'domcontentloaded' });
-        const guide = page.locator('.edit-post-welcome-guide .components-modal__header button');
-        if (await guide.isVisible()) await guide.click();
+        await page.addStyleTag({ content: ".components-modal__screen-overlay:has(.edit-post-welcome-guide){display:none!important}" });
+        await page.locator("#mjr-url").waitFor();
+        await page.evaluate(() => wp.data.dispatch("core/preferences").set("core/edit-post", "welcomeGuide", false));
+        await page.keyboard.press("Escape");
         await page.locator('#mjr-url').fill('https://json-render.invalid/catalog');
         await page.locator('#mjr-url').press('Enter');
-        await page.locator('.components-notice').filter({ hasText: 'Data har lästs in.' }).waitFor();
-        await page.locator('[data-mjr-layout="accordiontable"]').click();
-        const headingTab = page.getByRole('tab', { name: 'Rubriker' });
-        const contentTab = page.getByRole('tab', { name: 'Utfällt innehåll' });
-        await headingTab.scrollIntoViewIfNeeded();
-        assert.equal(await headingTab.getAttribute('aria-selected'), 'true');
-        await page.screenshot({ path: process.env.JSON_RENDER_TAB_HEADING });
-        await headingTab.focus();
-        await page.keyboard.press('ArrowRight');
-        assert.equal(await contentTab.getAttribute('aria-selected'), 'true');
-        assert.equal(await contentTab.evaluate((element) => element === document.activeElement), true);
-        await page.evaluate(() => document.activeElement.blur());
-        await page.screenshot({ path: process.env.JSON_RENDER_TAB_CONTENT });
-        await contentTab.focus();
-        await page.keyboard.press('ArrowLeft');
-        assert.equal(await headingTab.getAttribute('aria-selected'), 'true');
-        await page.locator('[data-mjr-sample="/name"]').click();
-        assert.equal(await page.locator('.mjr-field-entry').first().locator('[data-mjr-sample="/name"]').count(), 1);
-        await page.locator('.mjr-destination-tabs').screenshot({ path: process.env.JSON_RENDER_TAB_FOCUSED });
-        await page.setViewportSize({ width: 900, height: 900 });
-        await page.locator('.mjr-destination-tabs').screenshot({ path: process.env.JSON_RENDER_LIST_NARROW });
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await page.locator('[data-mjr-layout="card"]').click();
-        await page.locator('.mjr-destination-tabs').screenshot({ path: process.env.JSON_RENDER_IMAGE_SCREENSHOT });
-        await page.locator('[data-mjr-layout="accordiontable"]').click();
-        await page.frameLocator('iframe[name="editor-canvas"]').getByText('Ada & Co', { exact: true }).waitFor();
-        await page.locator('[data-mjr-sample="/name"]').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: process.env.JSON_RENDER_SWEDISH_SCREENSHOT });
-        await page.locator('.mjr-field-entry').first().getByRole('button', { name: /name/ }).first().click();
-        await page.getByLabel('Lägg till formatering').selectOption('trim');
-        await page.getByLabel('Lägg till formatering').selectOption('ucfirst');
-        await page.getByLabel('Lägg till formatering').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: process.env.JSON_RENDER_FORMAT_SCREENSHOT });
-        await page.setViewportSize({ width: 900, height: 900 });
-        await page.locator('.mjr-destination-panel').screenshot({ path: process.env.JSON_RENDER_LIST_EXPANDED_NARROW });
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await page.getByRole('button', { name: 'Interaktiva resultat' }).click();
-        await page.getByLabel('Aktivera filter och grupperade resultat').scrollIntoViewIfNeeded();
-        await page.evaluate(() => document.activeElement.blur());
-        await page.screenshot({ path: process.env.JSON_RENDER_OFF_SCREENSHOT });
-        await page.getByLabel('Aktivera filter och grupperade resultat').check();
-        await page.getByLabel('Aktivera filter och grupperade resultat').scrollIntoViewIfNeeded();
-        await page.evaluate(() => document.activeElement.blur());
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: process.env.JSON_RENDER_ON_SCREENSHOT });
-        await page.getByLabel('Tillåt enskilda poster').check();
-        await page.getByLabel('Tillåt enskilda poster').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: process.env.JSON_RENDER_OPTIN_SCREENSHOT });
-        await page.setViewportSize({ width: 900, height: 900 });
-        await page.screenshot({ path: process.env.JSON_RENDER_NARROW_SCREENSHOT });
-    } catch (error) { console.log('PAGE', page.url(), (await page.locator('body').innerText()).slice(0, 4000)); await page.screenshot({path: '/private/tmp/json-render-swedish-failure.png'}); throw error; } finally { await browser.close(); }
+        await page.locator('[data-mjr-layout="table"]').click();
+        await page.getByLabel('Expanderbara rader').check();
+        const content = page.locator('.mjr-content');
+        for (const key of ['name', 'fee']) {
+            await content.locator('button[aria-label="Lägg till data"]').click();
+            await content.locator('input[role=combobox]').last().fill(key);
+            await content.locator('[role=option]').first().click();
+        }
+        assert.equal(await content.locator('.mjr-mapping').count(), 2);
+        await content.getByText('Formatera', { exact: true }).click();
+        const picker = content.getByLabel('Lägg till formatering', { exact: true });
+        await picker.selectOption({ label: 'Ersätt värde' });
+        await content.getByLabel('Exakt värde').fill('ingenavgift');
+        await content.getByLabel('Ersätt med').fill('Gratis');
+        await picker.selectOption('trim');
+        await content.locator('.mjr-format-line').last().locator('button').first().click();
+        assert.match(await content.locator('.mjr-format-line').last().innerText(), /Ersätt värde/);
+        assert.equal(await content.getByLabel('Ersätt med').inputValue(), 'Gratis');
+        assert.equal(await content.locator('.mjr-query-row select').count(), 1);
+        if (process.env.JSON_RENDER_MAPPING) await content.locator('.mjr-mapping').last().screenshot({path: process.env.JSON_RENDER_MAPPING});
+        assert.ok(await content.evaluate(el => el.scrollWidth <= el.clientWidth), await content.evaluate(el =>
+            [...el.querySelectorAll('*')].filter(n => n.getBoundingClientRect().right > el.getBoundingClientRect().right)
+                .map(n => n.tagName + '.' + n.className).slice(0, 5).join(', ')));
+        await page.locator("button").filter({hasText:"Sökning och filter"}).click();
+        assert.ok(await page.getByRole('radio', { name: 'Klient', includeHidden: true }).isChecked());
+        await page.getByRole('radio', { name: 'Backend', includeHidden: true }).check();
+        assert.ok(await page.getByRole('radio', { name: 'Backend', includeHidden: true }).isChecked());
+    } finally {
+        await browser.close();
+    }
 });

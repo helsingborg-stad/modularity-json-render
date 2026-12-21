@@ -1,8 +1,8 @@
-@foreach($items as $item)
+@foreach($items as $index => $item)
     @accordion__item([
         'heading' => array_slice($item['heading'] ?? [], 0, 1),
         'attributeList' => [
-            'data-js-pagination-item' => true
+            'data-json-record-index' => $index, 'data-js-pagination-item' => true
         ]
     ])
         @foreach($item['content'] ?? [] as $content)

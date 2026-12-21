@@ -33,6 +33,9 @@ class ExtractData implements ExtractDataInterface
         $row = $headings === [] ? [] : ['heading' => $headings];
         $row['content'] = $this->mapFields($item, $map['content'] ?? [], $pointer, false);
 
+        if (!empty($map['metadata'])) {
+            $row['metadata'] = $this->mapFields($item, $map['metadata'], $pointer, false);
+        }
         $appearance = $map['appearance'] ?? [];
         if ($pointer && is_array($appearance) && $appearance !== []) {
             foreach (['image', 'imageAlt', 'link'] as $key) {
@@ -113,7 +116,7 @@ class ExtractData implements ExtractDataInterface
                 : null;
 
             $mapped[] = [
-                'label' => $field['heading'] ?? '',
+                'label' => Config::fieldLabel((string) $path, $field['heading'] ?? ''),
                 'prefix' => $field['prefix'] ?? null,
                 'suffix' => $field['suffix'] ?? null,
                 'value' => (new ValueFormatter())->formatValue($value, $field['dateFormat'] ?? '', $field['formatters'] ?? []),

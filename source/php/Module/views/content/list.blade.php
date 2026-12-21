@@ -17,7 +17,7 @@
             'sharpTop' => true,
             'attributeList' => [
                 'data-js-pagination-container' => true,
-                'data-js-mod-json-render-container' => $id
+                'data-js-mod-json-render-container' => empty($archive) ? $id : false
             ]
         ])
             {!! $previewRows ?? '' !!}
