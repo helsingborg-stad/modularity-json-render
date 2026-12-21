@@ -5,7 +5,7 @@ namespace ModularityJsonRender;
 use ModularityJsonRender\Api\Config;
 use ModularityJsonRender\Api\Endpoint;
 use ModularityJsonRender\Api\ExtractData;
-use ModularityJsonRender\Api\Explorer;
+use ModularityJsonRender\Api\ArchiveQuery;
 use ModularityJsonRender\Api\FetchData;
 use ModularityJsonRender\Api\HtmlTransformer;
 use ModularityJsonRender\Api\ImageCsp;
@@ -107,35 +107,20 @@ JS, 'before');
         $headings = $config->getFieldMap()['heading'] ?? [];
         $data['headings'] = is_array($headings) ? array_column($headings, 'heading') : [];
         $data['isJsonRenderPreview'] = true;
-        $data['explorer'] = $config->getExplorer();
-        $data['hasContent'] = $config->getUrl() !== '' && $data['view'] !== '' && ($data['headings'] !== [] || $data['explorer'] !== []);
-
+        // A saved archive must not override unsaved inspector settings in the block preview.
+        unset($data['archive'], $data['facets'], $data['previewRows']);
+        $data['hasContent'] = !$config->needsMigration() && $config->getUrl() !== '' && $data['view'] !== '' && $data['headings'] !== [];
         if ($data['hasContent']) {
-            $raw = (new FetchData($config, $this->wpService))->fetch();
-            $extractor = new ExtractData($config, $raw);
-            if ($data['explorer'] !== []) {
-                $explorer = new Explorer(
-                    $extractor,
-                    $data['explorer'],
-                    $config->getFieldMap(),
-                    __('Count', 'modularity-json-render'),
-                    __('Individual records', 'modularity-json-render'),
-                );
-                try {
-                    $data['explorerPreview'] = $explorer->results('', [], 1);
-                    if ($data['explorerPreview']['rows'] !== []) {
-                        $sample = $data['explorerPreview'];
-                        $sample['rows'] = array_slice($sample['rows'], 0, 5);
-                        $data['explorerPreviewMarkup'] = modularity_json_renderer_render_blade_view('explorer-results', $sample);
-                    }
-                } catch (\LengthException) {
-                    $data['explorerPreviewError'] = __('The API returned more than 10,000 records. Narrow the source query to use interactive results.', 'modularity-json-render');
-                }
+            $query = new ArchiveQuery($config->getArchive());
+            if ($query->backend) {
+                $json = FetchData::requestJson($this->wpService, $query->url($config->getUrl(), [], 0, 1));
+                $raw = $json === null ? [] : json_decode($json, true);
             } else {
-                $data['previewRows'] = (new HtmlTransformer())->transform(array_slice($extractor->extract(), 0, 5), $config);
+                $raw = (new FetchData($config, $this->wpService))->fetch();
             }
+            $items = (new ExtractData($config, $raw))->extract();
+            $data['previewRows'] = (new HtmlTransformer())->transform(array_slice($items, 0, 5), $config);
         }
-
         return $data;
     }
 }

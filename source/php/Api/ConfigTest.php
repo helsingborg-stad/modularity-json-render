@@ -71,4 +71,39 @@ class ConfigTest extends TestCase
             ],
         ];
     }
+
+    public function testProtectedBlocksNeverBecomeArchives(): void
+    {
+        foreach ([[], ['allowRows' => false], ['allowRows' => true, 'minimum' => 5]] as $old) {
+            $config = new Config(new FakeWpService([]), '123', [
+                'explorer' => ['enabled' => true] + $old,
+                'archive' => ['mode' => 'client', 'search' => true],
+            ]);
+            self::assertTrue($config->needsMigration());
+            self::assertSame([], $config->getArchive());
+        }
+        $public = new Config(new FakeWpService([]), '123', [
+            'explorer' => ['enabled' => true, 'allowRows' => true, 'minimum' => 0],
+        ]);
+        self::assertFalse($public->needsMigration());
+        self::assertSame('client', $public->getArchive()['mode']);
+        self::assertSame([], (new Config(new FakeWpService([]), '123', ['archive' => ['mode' => 'client']]))->getArchive());
+    }
+
+    public function testOrderedFieldsOnlyProjectSupportedRoles(): void
+    {
+        $fields = [];
+        foreach (['heading', 'content', 'metadata', 'image', 'heading'] as $i => $role) {
+            $fields[] = ['role' => $role, 'item' => ['value' => '/field' . $i], 'heading' => 'Label ' . $i];
+        }
+        $map = fn ($view) => (new Config(new FakeWpService([]), '123', [
+            'view' => $view, 'fieldMap' => ['fields' => $fields],
+        ]))->getFieldMap();
+        self::assertSame(['Label 0', 'Label 1', 'Label 4'], array_column($map('table')['heading'], 'heading'));
+        self::assertSame([], $map('list')['content']);
+        self::assertCount(1, $map('list')['heading']);
+        self::assertSame('/field3', $map('card')['appearance']['image']);
+        self::assertSame('Label 2', $map('card')['metadata'][0]['heading']);
+        self::assertSame(['Label 1', 'Label 4'], array_column($map('box')['content'], 'heading'));
+    }
 }

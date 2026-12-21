@@ -57,10 +57,55 @@ class Config implements ConfigInterface
         return min(4, max(1, (int) ($this->settings['columns'] ?? 3)));
     }
 
-    public function getExplorer(): array
+    /** Never turn protected legacy statistics into a public list of individual records. */
+    public function needsMigration(): bool
     {
-        $settings = $this->settings['explorer'] ?? [];
-        return is_array($settings) && !empty($settings['enabled']) ? $settings : [];
+        $old = $this->settings['explorer'] ?? [];
+        return !empty($old['enabled']) && (
+            ($old['allowRows'] ?? false) !== true ||
+            (empty($old['mode']) && (int) ($old['minimum'] ?? 5) > 1)
+        );
+    }
+
+    public function getArchive(): array
+    {
+        if ($this->needsMigration()) return [];
+        $old = $this->settings['explorer'] ?? [];
+        if (!empty($old['enabled'])) {
+            return array_intersect_key($old, array_flip([
+                'mode', 'filters', 'parameters', 'presets', 'pageSize', 'pageKey', 'sizeKey', 'paging', 'totalPath'
+            ])) + ['mode' => 'client', 'search' => true, 'pagination' => true];
+        }
+        $archive = $this->settings['archive'] ?? [];
+        if (!is_array($archive)) return [];
+        if (($archive['mode'] ?? '') === 'backend') return $archive;
+        return !empty($archive['search']) || !empty($archive['pagination']) || !empty($archive['filters']) || !empty($archive['presets'])
+            ? $archive : [];
+    }
+
+    /** Project the ordered inspector rows onto the roles supported by the selected template. */
+    private function projectFields(array $map): array
+    {
+        $view = $this->getView();
+        $visual = in_array($view, self::VISUAL_VIEWS, true);
+        $map['heading'] = $map['content'] = $map['metadata'] = [];
+        $map['appearance'] = array_intersect_key($map['appearance'] ?? [], ['ratio' => true]);
+        foreach ($map['fields'] as $field) {
+            if (!is_array($field)) continue;
+            $role = $field['role'] ?? '';
+            if (in_array($role, ['image', 'imageAlt', 'link'], true)) {
+                if ($visual) $map['appearance'][$role] = $field['item']['value'] ?? '';
+            } elseif ($role === 'metadata') {
+                if ($view === 'card') $map['metadata'][] = $field;
+            } elseif ($role === 'heading' && $map['heading'] && !in_array($view, ['table', 'accordiontable'], true)) {
+                if ($view !== 'list') $map['content'][] = $field;
+            } elseif ($role === 'heading' || ($role === 'content' && $view === 'table')) {
+                $map['heading'][] = $field;
+            } elseif ($role === 'content' && $view !== 'list') {
+                $map['content'][] = $field;
+            }
+        }
+        return $map;
     }
 
     public function getFieldMap(): array
@@ -71,7 +116,9 @@ class Config implements ConfigInterface
                 return [];
             }
 
+            if (is_array($map['fields'] ?? null)) $map = $this->projectFields($map);
             return [
+                ...(!empty($map['metadata']) ? ['metadata' => self::normalizeFields($map['metadata'])] : []),
                 'pathFormat' => 'pointer',
                 'itemContainer' => is_string($map['itemContainer'] ?? null) ? $map['itemContainer'] : '',
                 'heading' => self::normalizeFields($map['heading'] ?? []),
@@ -124,6 +171,13 @@ class Config implements ConfigInterface
         return $paths;
     }
 
+    /** Shorten only generated nested paths, preserving editor-authored labels. */
+    public static function fieldLabel(string $path, string $label): string
+    {
+        $parts = array_map(static fn ($part) => str_replace(['~1', '~0'], ['/', '~'], $part), explode('/', ltrim($path, '/')));
+        return count($parts) > 1 && implode(' › ', $parts) === $label ? end($parts) : $label;
+    }
+
     private static function normalizeFields(mixed $fields): array
     {
         $normalized = [];
@@ -139,7 +193,7 @@ class Config implements ConfigInterface
                 'prefix' => is_string($field['prefix'] ?? null) ? $field['prefix'] : '',
                 'suffix' => is_string($field['suffix'] ?? null) ? $field['suffix'] : '',
                 'dateFormat' => is_string($field['dateFormat'] ?? null) ? $field['dateFormat'] : '',
-                'formatters' => array_values(array_filter(is_array($field['formatters'] ?? null) ? array_slice($field['formatters'], 0, 10) : [], 'is_string')),
+                'formatters' => ValueFormatter::steps($field['formatters'] ?? []),
             ];
         }
 

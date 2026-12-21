@@ -3,6 +3,10 @@
 namespace ModularityJsonRender\Module;
 
 use ModularityJsonRender\Api\Config;
+use ModularityJsonRender\Api\ArchiveQuery;
+use ModularityJsonRender\Api\ExtractData;
+use ModularityJsonRender\Api\FetchData;
+use ModularityJsonRender\Api\HtmlTransformer;
 
 class JsonRender extends \Modularity\Module
 {
@@ -29,16 +33,37 @@ class JsonRender extends \Modularity\Module
         $data['columns'] = $options['columns'];
         $data['fieldMap'] = $options['fieldMap'];
         $data['id'] = $id;
-        $data['explorer'] = $options['explorer'];
-        $data['explorerUrl'] = rest_url(MODULARITYJSONRENDER_ENDPOINT . 'explore');
+        $data['archiveUrl'] = rest_url(MODULARITYJSONRENDER_ENDPOINT . 'explore');
         $data['classes'] = implode(' ', apply_filters('Modularity/Module/Classes', ['box', 'box-panel'], $this->post_type, $this->args));
 
         $data['lang'] = (object) [
             'configurationTitle' => $this->nameSingular,
             'configurationMessage' => __('Load an API URL in the block settings, then choose the fields to show.', 'modularity-json-render'),
         ];
-        $data['hasContent'] = !empty($data['url']) && !empty($data['view']) && (!empty($data['headings']) || !empty($data['explorer']));
+        $data['hasContent'] = !empty($data['url']) && !empty($data['view']) && !empty($data['headings']) && !$options['needsMigration'];
 
+        if ($data['hasContent'] && $options['archive']) {
+            $query = new ArchiveQuery($options['archive']);
+            $data['archive'] = $query;
+            $data['archiveId'] = wp_unique_id('mjr-archive-');
+            $data['fields'] = $query->parameters;
+            if (!$query->backend) {
+                $wp = new \WpService\Implementations\NativeWpService();
+                $config = Config::forPost($wp, (int) $id);
+                $raw = (new FetchData($config, $wp))->fetchCached();
+                $extract = new ExtractData($config, $raw);
+                $data = array_merge($data, $query->clientData($extract));
+                $html = (new HtmlTransformer())->transform($extract->extract(), $config);
+                $tags = new \WP_HTML_Tag_Processor($html);
+                while ($tags->next_tag()) {
+                    if ($tags->get_attribute('data-json-record-index') !== null) {
+                        $tags->set_attribute('js-filter-item', true);
+                        $tags->set_attribute('js-filter-data', true);
+                    }
+                }
+                $data['previewRows'] = $tags->get_updated_html();
+            }
+        }
         return $data;
     }
 
@@ -61,26 +86,14 @@ class JsonRender extends \Modularity\Module
     public function script()
     {
         $this->wpEnqueue?->add('js/Front/jsonParser.js');
-        $script = 'assets/front/explorer.js';
-        wp_enqueue_script('mod-json-render-explorer', MODULARITYJSONRENDER_URL . '/' . $script, [], filemtime(MODULARITYJSONRENDER_PATH . $script), true);
-        wp_localize_script('mod-json-render-explorer', 'modJsonExplorerLabels', [
-            'filter' => __('Filter records', 'modularity-json-render'),
-            'reset' => __('Reset filters', 'modularity-json-render'),
-            'all' => __('All', 'modularity-json-render'),
-            'minimum' => __('Minimum group size', 'modularity-json-render'),
-            'groupBy' => __('Group by', 'modularity-json-render'),
-            'group' => __('group', 'modularity-json-render'),
-            'groups' => __('groups', 'modularity-json-render'),
+        $archive = 'assets/front/archive.js';
+        wp_enqueue_script('mod-json-render-archive', MODULARITYJSONRENDER_URL . '/' . $archive, [], filemtime(MODULARITYJSONRENDER_PATH . $archive), true);
+        wp_localize_script('mod-json-render-archive', 'modJsonArchiveLabels', [
             'record' => __('record', 'modularity-json-render'),
             'records' => __('records', 'modularity-json-render'),
             'loading' => __('Loading results…', 'modularity-json-render'),
             'empty' => __('No results match the selection.', 'modularity-json-render'),
             'error' => __('Results could not be loaded.', 'modularity-json-render'),
-            'sort' => __('Sort by', 'modularity-json-render'),
-            'ascending' => __('Ascending', 'modularity-json-render'),
-            'descending' => __('Descending', 'modularity-json-render'),
-            'tooLarge' => __('The API returned more than 10,000 records. Narrow the source query to use interactive results.', 'modularity-json-render'),
-            'limited' => __('Showing the first %s matching records.', 'modularity-json-render'),
         ]);
     }
 
@@ -113,12 +126,73 @@ class JsonRender extends \Modularity\Module
             'locale' => get_locale(),
             'endpoint' => rest_url(MODULARITYJSONRENDER_ENDPOINT . 'preview'),
             'strings' => [
-                'Settings' => __('Settings', 'modularity-json-render'),
-                'Add another %s' => __('Add another %s', 'modularity-json-render'),
+                'Format' => __('Format', 'modularity-json-render'),
+                'Two decimal places' => __('Two decimal places', 'modularity-json-render'),
+                'Year' => __('Year', 'modularity-json-render'),
+                'Remove extra spaces' => __('Remove extra spaces', 'modularity-json-render'),
+                'Show instead' => __('Show instead', 'modularity-json-render'),
+                'Value if empty' => __('Value if empty', 'modularity-json-render'),
+                'Replace with' => __('Replace with', 'modularity-json-render'),
+                'Exact value' => __('Exact value', 'modularity-json-render'),
+                'Replace value' => __('Replace value', 'modularity-json-render'),
+                'Values' => __('Values', 'modularity-json-render'),
+                'Search' => __('Search', 'modularity-json-render'),
+                'This statistics block is paused. Load a new URL returning grouped data to start with an empty mapping.' => __('This statistics block is paused. Load a new URL returning grouped data to start with an empty mapping.', 'modularity-json-render'),
+                'Cancel' => __('Cancel', 'modularity-json-render'),
+                'Record collection' => __('Record collection', 'modularity-json-render'),
+                'Data source' => __('Data source', 'modularity-json-render'),
+                'Fixed value' => __('Fixed value', 'modularity-json-render'),
+                'Expandable rows' => __('Expandable rows', 'modularity-json-render'),
+                'Appearance' => __('Appearance', 'modularity-json-render'),
+                'Content' => __('Content', 'modularity-json-render'),
+                'Advanced' => __('Advanced', 'modularity-json-render'),
+                'Add text' => __('Add text', 'modularity-json-render'),
+                'Use as' => __('Use as', 'modularity-json-render'),
+                'Not shown' => __('Not shown', 'modularity-json-render'),
+                'Link' => __('Link', 'modularity-json-render'),
+                'Alternative text' => __('Alternative text', 'modularity-json-render'),
+                'Metadata' => __('Metadata', 'modularity-json-render'),
+                'Title' => __('Title', 'modularity-json-render'),
+                'Column' => __('Column', 'modularity-json-render'),
+                'Add option' => __('Add option', 'modularity-json-render'),
+                'Label' => __('Label', 'modularity-json-render'),
+                'API value' => __('API value', 'modularity-json-render'),
+                '%s per page' => __('%s per page', 'modularity-json-render'),
+                'Add filter' => __('Add filter', 'modularity-json-render'),
+                'Search and filters' => __('Search and filters', 'modularity-json-render'),
+                'Apply to' => __('Apply to', 'modularity-json-render'),
+                'Use unique parameter names without spaces.' => __('Use unique parameter names without spaces.', 'modularity-json-render'),
+                'Remove' => __('Remove', 'modularity-json-render'),
+                'Add tab' => __('Add tab', 'modularity-json-render'),
+                'Preset value' => __('Preset value', 'modularity-json-render'),
+                'Tab title' => __('Tab title', 'modularity-json-render'),
+                'Preset tabs' => __('Preset tabs', 'modularity-json-render'),
+                'Total count path (optional)' => __('Total count path (optional)', 'modularity-json-render'),
+                'Items per page' => __('Items per page', 'modularity-json-render'),
+                'Page size key' => __('Page size key', 'modularity-json-render'),
+                'Leave blank if the API has no pagination.' => __('Leave blank if the API has no pagination.', 'modularity-json-render'),
+                'Page or offset key' => __('Page or offset key', 'modularity-json-render'),
+                'Offset' => __('Offset', 'modularity-json-render'),
+                'Page number' => __('Page number', 'modularity-json-render'),
+                'Paging method' => __('Paging method', 'modularity-json-render'),
+                'Pagination' => __('Pagination', 'modularity-json-render'),
+                'Add parameter' => __('Add parameter', 'modularity-json-render'),
+                'Visitor label' => __('Visitor label', 'modularity-json-render'),
+                'API key name' => __('API key name', 'modularity-json-render'),
+                'Filter – date' => __('Filter – date', 'modularity-json-render'),
+                'Filter – number' => __('Filter – number', 'modularity-json-render'),
+                'Filter – text' => __('Filter – text', 'modularity-json-render'),
+                'Filter – options' => __('Filter – options', 'modularity-json-render'),
+                'Parameter type' => __('Parameter type', 'modularity-json-render'),
+                'Send searches and filters to the API.' => __('Send searches and filters to the API.', 'modularity-json-render'),
+                'Filter and paginate the downloaded results in the browser.' => __('Filter and paginate the downloaded results in the browser.', 'modularity-json-render'),
+                'Backend' => __('Backend', 'modularity-json-render'),
+                'Client' => __('Client', 'modularity-json-render'),
+                'Where should filtering run?' => __('Where should filtering run?', 'modularity-json-render'),
+                'Add data' => __('Add data', 'modularity-json-render'),
+                'Done' => __('Done', 'modularity-json-render'),
                 'Image' => __('Image', 'modularity-json-render'),
                 'Invalid image URL' => __('Invalid image URL', 'modularity-json-render'),
-                'Remove formatter' => __('Remove formatter', 'modularity-json-render'),
-                'Example' => __('Example', 'modularity-json-render'),
                 'Formatting' => __('Formatting', 'modularity-json-render'),
                 'Add formatter' => __('Add formatter', 'modularity-json-render'),
                 'Date and time' => __('Date and time', 'modularity-json-render'),
@@ -136,19 +210,6 @@ class JsonRender extends \Modularity\Module
                 'Currency (SEK)' => __('Currency (SEK)', 'modularity-json-render'),
                 'Yes or no' => __('Yes or no', 'modularity-json-render'),
 
-                'To show the same field more than once, add another field and choose it.' => __('To show the same field more than once, add another field and choose it.', 'modularity-json-render'),
-                'Add %s to %s' => __('Add %s to %s', 'modularity-json-render'),
-                'Remove %s from %s' => __('Remove %s from %s', 'modularity-json-render'),
-                'Find a field' => __('Find a field', 'modularity-json-render'),
-                'Where should this information appear?' => __('Where should this information appear?', 'modularity-json-render'),
-                'Choose where the information should appear, then click a field below. You can also drag a field onto the preview.' => __('Choose where the information should appear, then click a field below. You can also drag a field onto the preview.', 'modularity-json-render'),
-                'No matching fields found. Try another search or record.' => __('No matching fields found. Try another search or record.', 'modularity-json-render'),
-                'Your selection' => __('Your selection', 'modularity-json-render'),
-                'Load data and choose a collection containing records to continue.' => __('Load data and choose a collection containing records to continue.', 'modularity-json-render'),
-                'Choose how the records will look on the page.' => __('Choose how the records will look on the page.', 'modularity-json-render'),
-                'Images and appearance' => __('Images and appearance', 'modularity-json-render'),
-                'Optional: let visitors filter or group the records that remain after your source rules.' => __('Optional: let visitors filter or group the records that remain after your source rules.', 'modularity-json-render'),
-                'Filter source records' => __('Filter source records', 'modularity-json-render'),
                 'Only records matching every rule are shown. Visitors cannot change these rules.' => __('Only records matching every rule are shown. Visitors cannot change these rules.', 'modularity-json-render'),
                 'Field' => __('Field', 'modularity-json-render'),
                 'Condition' => __('Condition', 'modularity-json-render'),
@@ -164,7 +225,6 @@ class JsonRender extends \Modularity\Module
             'labels' => [
                 'yes' => __('Yes', 'modularity-json-render'),
                 'no' => __('No', 'modularity-json-render'),
-                'source' => __('Connect a JSON source', 'modularity-json-render'),
                 'url' => __('API URL', 'modularity-json-render'),
                 'load' => __('Load data', 'modularity-json-render'),
                 'loading' => __('Loading data…', 'modularity-json-render'),
@@ -172,67 +232,29 @@ class JsonRender extends \Modularity\Module
                 'urlChanged' => __('Load the new URL to refresh the sample.', 'modularity-json-render'),
                 'invalidUrl' => __('Enter a valid HTTP or HTTPS API URL.', 'modularity-json-render'),
                 'loadError' => __('Could not load a JSON object or array from this URL.', 'modularity-json-render'),
-                'configure' => __('Configure the output', 'modularity-json-render'),
-                'collection' => __('Record collection', 'modularity-json-render'),
                 'root' => __('Whole response', 'modularity-json-render'),
                 'view' => __('Display style', 'modularity-json-render'),
                 'list' => __('List', 'modularity-json-render'),
                 'table' => __('Table', 'modularity-json-render'),
-                'accordion' => __('Accordion', 'modularity-json-render'),
-                'accordiontable' => __('Accordion table', 'modularity-json-render'),
                 'card' => __('Card', 'modularity-json-render'),
                 'box' => __('Box', 'modularity-json-render'),
                 'block' => __('Block', 'modularity-json-render'),
                 'columns' => __('Number of columns', 'modularity-json-render'),
-                'image' => __('Public image URL field', 'modularity-json-render'),
-                'imageAlt' => __('Image alternative text field', 'modularity-json-render'),
-                'link' => __('Public link URL field', 'modularity-json-render'),
                 'ratio' => __('Image ratio', 'modularity-json-render'),
                 'collection' => __('Collection', 'modularity-json-render'),
                 'compressed' => __('Compressed', 'modularity-json-render'),
                 'newsitem' => __('News item', 'modularity-json-render'),
-                'sample' => __('Sample record', 'modularity-json-render'),
                 'sampleOf' => __('Record %1$s of %2$s', 'modularity-json-render'),
                 'back' => __('Previous record', 'modularity-json-render'),
                 'forward' => __('Next record', 'modularity-json-render'),
                 'searchField' => __('Find a field', 'modularity-json-render'),
-                'moreFields' => __('Showing 20 fields. Search to find other fields.', 'modularity-json-render'),
-                'mapTo' => __('Map fields to', 'modularity-json-render'),
-                'addSample' => __('Add %s', 'modularity-json-render'),
-                'dropHeading' => __('Drop a field to add a heading', 'modularity-json-render'),
-                'dropContent' => __('Drop a field to add details', 'modularity-json-render'),
-                'explorer' => __('Interactive results', 'modularity-json-render'),
-                'enableExplorer' => __('Enable filters and grouped results', 'modularity-json-render'),
-                'minimum' => __('Minimum group size', 'modularity-json-render'),
-                'allowRows' => __('Allow individual records', 'modularity-json-render'),
-                'allowRowsHelp' => __('Visitors can see the individual values for mapped headings and details.', 'modularity-json-render'),
                 'filters' => __('Public filters', 'modularity-json-render'),
-                'selectMultiple' => __('Hold Ctrl or Command to select more than one field.', 'modularity-json-render'),
-                'publicLabel' => __('Public label for %s', 'modularity-json-render'),
-                'groups' => __('Group by tabs', 'modularity-json-render'),
-                'metrics' => __('Statistics', 'modularity-json-render'),
-                'metric' => __('Add statistic', 'modularity-json-render'),
-                'removeMetric' => __('Remove statistic', 'modularity-json-render'),
-                'operation' => __('Calculation', 'modularity-json-render'),
-                'decimals' => __('Decimal places', 'modularity-json-render'),
-                'min' => __('Minimum', 'modularity-json-render'),
-                'p10' => __('10th percentile', 'modularity-json-render'),
-                'median' => __('Median', 'modularity-json-render'),
-                'mean' => __('Mean', 'modularity-json-render'),
-                'p90' => __('90th percentile', 'modularity-json-render'),
-                'max' => __('Maximum', 'modularity-json-render'),
-                'chooseField' => __('Choose a field', 'modularity-json-render'),
-                'requireGroup' => __('Select a grouping field or allow individual records to display results.', 'modularity-json-render'),
-                'privacyNote' => __('A minimum group size does not anonymize data. Choose only fields and statistics approved for public release.', 'modularity-json-render'),
-                'heading' => __('Headings', 'modularity-json-render'),
                 'content' => __('Expanded content', 'modularity-json-render'),
                 'field' => __('JSON field', 'modularity-json-render'),
                 'label' => __('Label', 'modularity-json-render'),
                 'prefix' => __('Prefix', 'modularity-json-render'),
                 'suffix' => __('Suffix', 'modularity-json-render'),
-                'date' => __('Date format', 'modularity-json-render'),
                 'none' => __('None', 'modularity-json-render'),
-                'add' => __('Add field', 'modularity-json-render'),
                 'up' => __('Move up', 'modularity-json-render'),
                 'down' => __('Move down', 'modularity-json-render'),
                 'remove' => __('Remove field', 'modularity-json-render'),
@@ -250,7 +272,8 @@ class JsonRender extends \Modularity\Module
             'view' => $config->getView() ?: null,
             'columns' => $config->getColumns(),
             'fieldMap' => $fieldmap ? wp_json_encode($fieldmap) : null,
-            'explorer' => $config->getExplorer(),
+            'archive' => $config->getArchive(),
+            'needsMigration' => $config->needsMigration(),
         ];
 
         return $options;

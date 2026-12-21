@@ -40,7 +40,7 @@ require_once MODULARITYJSONRENDER_PATH . 'Public.php';
 
 add_filter( '/Modularity/externalViewPath', function($arr) 
     {
-        $arr['mod-json-render'] = [MODULARITYJSONRENDER_VIEW_PATH, MODULARITYJSONRENDER_MODULE_VIEW_PATH];
+        $arr['mod-json-render'] = modularity_json_renderer_view_paths();
         return $arr;
     }, 10, 3
 );

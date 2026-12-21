@@ -16,7 +16,7 @@ class ImageCsp
     public function capture(string $html): string
     {
         $this->moduleIds = [];
-        if (!str_contains($html, 'data-js-mod-json-render-container') && !str_contains($html, 'data-json-explorer')) {
+        if (!str_contains($html, 'data-js-mod-json-render-container') && !str_contains($html, 'data-mjr-archive')) {
             return $html;
         }
         $document = new DOMDocument();
@@ -24,8 +24,8 @@ class ImageCsp
             return $html;
         }
         $xpath = new DOMXPath($document);
-        foreach ($xpath->query('//*[@data-js-mod-json-render-container or @data-json-explorer]') as $node) {
-            foreach (['data-js-mod-json-render-container', 'data-json-explorer'] as $attribute) {
+        foreach ($xpath->query('//*[@data-js-mod-json-render-container or @data-mjr-archive]') as $node) {
+            foreach (['data-js-mod-json-render-container', 'data-mjr-archive'] as $attribute) {
                 $id = $node->getAttribute($attribute);
                 if (preg_match('/^[1-9][0-9]*$/D', $id)) {
                     $this->moduleIds[(int) $id] = true;
@@ -46,11 +46,17 @@ class ImageCsp
             }
             $config = Config::forPost($this->wpService, $id);
             $map = $config->getFieldMap();
-            $explorer = $config->getExplorer();
-            if (!in_array($config->getView(), Config::VISUAL_VIEWS, true) || empty($map['appearance']['image']) || ($explorer !== [] && empty($explorer['allowRows']))) {
+            $archive = $config->getArchive();
+            if (!in_array($config->getView(), Config::VISUAL_VIEWS, true) || empty($map['appearance']['image']) || $config->needsMigration()) {
                 continue;
             }
-            $raw = (new FetchData($config, $this->wpService))->fetchCached();
+            if (($archive['mode'] ?? '') === 'backend') {
+                $url = (new ArchiveQuery($archive))->url($config->getUrl(), [], 0, 1);
+                $json = FetchData::requestJson($this->wpService, $url);
+                $raw = $json === null ? [] : json_decode($json, true);
+            } else {
+                $raw = (new FetchData($config, $this->wpService))->fetchCached();
+            }
             $extractor = new ExtractData($config, $raw);
             foreach ($extractor->getRows() as $row) {
                 $imageUrl = $extractor->getField($row, $map['appearance']['image']);
