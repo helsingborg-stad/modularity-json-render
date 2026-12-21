@@ -1,4 +1,7 @@
 @if ($hasContent)
+    @if (empty($isJsonRenderPreview))
+        @include('async-assets')
+    @endif
     @element([
         'attributeList' => [
             'data-js-pagination-target' => true,

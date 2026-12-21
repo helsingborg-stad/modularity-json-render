@@ -1,4 +1,4 @@
-@paper(['classList' => ['s-archive-filter', 'u-margin__bottom--4']])
+<div class="s-archive-filter u-margin__bottom--4">
     @form(['validation' => false, 'method' => 'GET', 'attributeList' => ['data-mjr-filter-form' => true]])
         @group(['justifyContent' => 'space-between', 'alignItems' => 'center', 'classList' => ['u-margin__bottom--2']])
             @typography(['element' => 'h3', 'variant' => 'h4']){{ __('Filter records', 'modularity-json-render') }}@endtypography
@@ -12,7 +12,7 @@
                         'name' => 'category-' . $index,
                         'options' => array_combine(array_map(static fn ($i) => 'choice-' . $i, array_keys($filter['options'])), array_map('esc_html', $filter['options'])),
                         'placeholder' => __('All', 'modularity-json-render'),
-                        'size' => 'lg',
+                        'size' => 'md',
                         'selectAttributeList' => ['data-mjr-filter' => $index],
                     ])@endselect
                 </div>
@@ -22,14 +22,14 @@
                     'label' => __('Minimum group size', 'modularity-json-render'),
                     'name' => 'minimum',
                     'type' => 'number',
-                    'size' => 'lg',
+                    'size' => 'md',
                     'value' => (string) $minimum,
                     'fieldAttributeList' => ['data-mjr-minimum' => true, 'min' => $floor, 'max' => 10000, 'step' => 1],
                 ])@endfield
             </div>
         </div>
     @endform
-@endpaper
+</div>
 @if($views !== [])
     @tabs([
         'id' => $uid,

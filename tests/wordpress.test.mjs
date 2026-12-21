@@ -167,12 +167,29 @@ test('maps API fields, publishes ten layouts and exposes configurable interactiv
             wp.data.dispatch('core/block-editor').updateBlockAttributes(block.clientId, { jsonRenderSettings: { ...settings, fieldMap: { ...settings.fieldMap, heading: settings.fieldMap.heading.slice(0, -1) } } });
         });
         await save(page);
+        const guest = await browser.newContext();
+        const { link, status: pageStatus } = await page.evaluate((moduleId) => wp.apiFetch({
+            path: '/wp/v2/pages',
+            method: 'POST',
+            data: {
+                title: 'JSON Render public browser test',
+                status: 'publish',
+                content: `[modularity id="${moduleId}"]`,
+            },
+        }), id);
+        assert.equal(pageStatus, 'publish');
+
+        const componentByLayout = {
+            list: 'collection', table: 'table', accordion: 'accordion', accordiontable: 'accordion',
+            card: 'card', box: 'box', block: 'block', collection: 'collection',
+            compressed: 'typography', newsitem: 'newsitem',
+        };
         for (const [view, itemSelector, headingSelector, headings, required, prohibited] of [
             ['list', '.c-collection__item', 'h2, h3', 1, ['Vendor: Ada &amp; Co'], ['0 units', 'Plain text']],
             ['table', 'tr', 'td', 2, ['Vendor: Ada &amp; Co', '0 units'], ['Plain text']],
             ['accordion', 'details', 'summary [role="heading"]', 1, ['Vendor: Ada &amp; Co', 'Plain text', 'false'], ['0 units', '<em>Plain text</em>']],
             ['accordiontable', 'details', 'summary [role="heading"]', 2, ['Vendor: Ada &amp; Co', '0 units', 'Plain text'], ['<em>Plain text</em>']],
-            ['card', '.mjr-layout__item', '.c-card', 1, ['Vendor: Ada &amp; Co', 'Plain text'], ['<em>Plain text</em>']],
+            ['card', '.mjr-layout__item.c-card', 'h2', 1, ['Vendor: Ada &amp; Co', 'Plain text'], ['<em>Plain text</em>']],
             ['box', '.mjr-layout__item', '.c-box', 1, ['Vendor: Ada &amp; Co', 'Plain text'], ['<em>Plain text</em>']],
             ['block', '.mjr-layout__item', '.c-block', 1, ['Vendor: Ada &amp; Co', 'Plain text'], ['<em>Plain text</em>']],
             ['collection', '.mjr-layout__item', '.c-collection__item', 1, ['Vendor: Ada &amp; Co', 'Plain text'], ['<em>Plain text</em>']],
@@ -189,6 +206,7 @@ test('maps API fields, publishes ten layouts and exposes configurable interactiv
             await page.locator('.mjr-field-entry.is-selected').first().getByRole('button', { name: /name/ }).first().click();
             assert.equal(await page.locator('#mjr-heading-0-prefix').inputValue(), 'Vendor: ');
             assert.equal(await page.locator('.mjr-formatters').first().locator('.mjr-formatter-row').count(), 2);
+            await assertInitialStyles(await guest.request.get(link), [componentByLayout[view]]);
             const result = await page.request.get(output.href);
             assert.equal(result.status(), 200, await result.text());
             const html = await result.json();
@@ -218,6 +236,7 @@ ${html}`);
         assert.ok(imageHtml.includes('Grace'), imageHtml);
         const cspPage = await page.evaluate((moduleId) => wp.apiFetch({ path: '/wp/v2/pages', method: 'POST', data: { title: 'CSP test', status: 'publish', content: `[modularity id="${moduleId}"]` } }), id);
         const cspResponse = await page.request.get(cspPage.link);
+        await assertInitialStyles(cspResponse, ['card', 'image']);
         const cspHeader = cspResponse.headers()['content-security-policy'] || '';
         assert.match(cspHeader, /(?:^|;)\s*img-src[^;]*https:\/\/example\.test(?:\s|;|$)/, cspHeader);
         assert.ok(!cspHeader.includes('javascript:alert'), cspHeader);
@@ -228,22 +247,11 @@ ${html}`);
 
         await page.locator('[data-mjr-layout="accordiontable"]').click();
         await save(page);
-        const guest = await browser.newContext();
         const anonymousPreview = new URL('?rest_route=/mod-json-render/v1/preview', site);
         const unauthorized = await guest.request.post(anonymousPreview.href, { data: { id, url: 'https://json-render.invalid/catalog' } });
         assert.equal(unauthorized.status(), 401);
         const publicOutput = await guest.request.get(output.href);
         assert.equal(publicOutput.status(), 200);
-        const { link, status: pageStatus } = await page.evaluate((moduleId) => wp.apiFetch({
-            path: '/wp/v2/pages',
-            method: 'POST',
-            data: {
-                title: 'JSON Render public browser test',
-                status: 'publish',
-                content: `[modularity id="${moduleId}"]`,
-            },
-        }), id);
-        assert.equal(pageStatus, 'publish');
 
         const publicPage = await guest.newPage();
         await publicPage.route((url) => !origins.has(url.origin), (route) => route.abort());
@@ -251,6 +259,8 @@ ${html}`);
         const module = publicPage.locator(`[data-js-mod-json-render-container="${id}"]`);
         await module.locator('details > summary').filter({ hasText: 'Vendor: Ada & Co' }).waitFor();
         assert.equal(await module.locator('details').count(), 2);
+        assert.ok(await module.locator('details').first().evaluate((element) =>
+            getComputedStyle(element).getPropertyValue('--c-accordion--inset-padding-x').trim()));
         await page.getByRole('button', { name: 'Filter source records' }).click();
         await page.getByRole('button', { name: 'Add rule', exact: true }).click();
         await page.locator('.mjr-source-rule').getByLabel('Field').selectOption('/name');
@@ -301,9 +311,16 @@ ${html}`);
         assert.ok(!JSON.stringify(aggregates).includes('Avery'));
         assert.ok(!JSON.stringify(aggregates).includes('private-data'));
 
-        await publicPage.reload({ waitUntil: 'domcontentloaded' });
+        const explorerNavigation = await publicPage.reload({ waitUntil: 'domcontentloaded' });
+        await assertInitialStyles(explorerNavigation, ['button', 'field', 'form', 'group', 'select', 'table', 'tabs']);
         const explorer = publicPage.locator('.mjr-explorer');
         await explorer.getByRole('button', { name: 'Mean age' }).waitFor();
+        assert.equal(await explorer.locator('.c-select').first().evaluate((element) =>
+            getComputedStyle(element).position), 'relative');
+        assert.equal(await explorer.locator('.c-tabs__header').evaluate((element) =>
+            getComputedStyle(element).display), 'flex');
+        assert.ok(await explorer.locator('.c-table').evaluate((element) =>
+            getComputedStyle(element).getPropertyValue('--c-table--border').trim()));
         await explorer.getByRole('button', { name: 'Mean age' }).click();
         await explorer.getByRole('button', { name: 'Mean age' }).click();
         assert.match(await explorer.locator('tbody tr').first().innerText(), /Parks/);
@@ -372,6 +389,11 @@ ${html}`);
         await publicPage.reload({ waitUntil: 'domcontentloaded' });
         await explorer.getByRole('tab', { name: 'Individual records' }).click();
         await explorer.locator('.mjr-layout--card .c-card').filter({ hasText: 'Vendor: Avery' }).waitFor();
+        assert.equal(await explorer.locator('[data-mjr-record-sort]').evaluate((element) =>
+            getComputedStyle(element).position), 'absolute');
+        const recordImage = explorer.locator('.mjr-layout--card .c-image').first();
+        assert.ok(await recordImage.evaluate((element) =>
+            getComputedStyle(element).getPropertyValue('--c-image--font-size-caption').trim()));
         await explorer.locator('.c-select select[data-mjr-filter="0"]').selectOption({ label: 'Culture' }, { force: true });
         await explorer.getByRole('status').filter({ hasText: /^3 records$/ }).waitFor();
         assert.equal(await explorer.locator('.mjr-layout--card').evaluate((node) => node.style.getPropertyValue('--mjr-columns')), '2');
@@ -382,6 +404,15 @@ ${html}`);
         await browser.close();
     }
 });
+
+async function assertInitialStyles(response, components) {
+    const html = await response.text();
+    const styles = html.match(/<link\b[^>]*rel=['"]stylesheet['"][^>]*>/g) ?? [];
+    for (const component of components) {
+        assert.ok(styles.some((tag) => tag.includes('/css/components/' + component + '.')),
+            `The initial HTML should load ${component}.css`);
+    }
+}
 
 async function openSettings(page) {
     await dismissGuide(page);

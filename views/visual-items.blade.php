@@ -11,14 +11,12 @@
     @endphp
     @if($heading !== '' || $details !== [])
         @php($heading = $heading !== '' ? $heading : '—')
+        @if($view === 'card')
+            @card(['heading' => esc_html($heading), 'content' => $summary, 'link' => $link, 'image' => $image ?? false, 'ratio' => $appearance['ratio'] ?? '16:9', 'context' => ['archive', 'archive.list', 'archive.list.card'], 'containerAware' => true, 'classList' => ['u-height--100', 'mjr-layout__item'], 'attributeList' => ['data-js-pagination-item' => true, 'data-json-record-index' => $index]])
+            @endcard
+        @else
         <div class="mjr-layout__item" data-js-pagination-item data-json-record-index="{{ $index }}">
-            @if($view === 'card')
-                @card(['heading' => esc_html($heading), 'link' => $link, 'image' => $image ?? false, 'ratio' => $appearance['ratio'] ?? '16:9', 'context' => ['archive', 'archive.list', 'archive.list.card'], 'containerAware' => true, 'classList' => ['u-height--100']])
-                    @slot('belowContent')
-                        @include('visual-details')
-                    @endslot
-                @endcard
-            @elseif($view === 'box')
+            @if($view === 'box')
                 @box(['heading' => esc_html($heading), 'image' => $image ?? false, 'link' => $link, 'content' => $summary, 'classList' => ['u-height--100']])
                 @endbox
             @elseif($view === 'block')
@@ -50,5 +48,6 @@
                 </article>
             @endif
         </div>
+        @endif
     @endif
 @endforeach
