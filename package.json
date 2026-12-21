@@ -12,7 +12,8 @@
         "format": "npx biome format ./source",
         "format:write": "npx biome format ./source --write",
         "lint": "npx biome lint ./source",
-        "lint:write": "npx biome lint ./source --write"
+        "lint:write": "npx biome lint ./source --write",
+        "test:wordpress": "node --test tests/wordpress.test.mjs"
     },
     "repository": {
         "type": "git",
@@ -57,7 +58,8 @@
         "typescript": "^5.9.2",
         "uuid": "^13.0.0",
         "vite": "^7.1.2",
-        "vite-config-factory": "^1.0.1"
+        "vite-config-factory": "^1.0.1",
+        "playwright": "1.59.1"
     },
     "overrides": {
         "glob": "^14.0.9",

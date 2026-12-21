@@ -66,3 +66,11 @@ phpunit-testdox.txt
 !.editorconfig
 !.babelrc
 !.vscode
+
+# Editor and frontend assets maintained in source control
+!/assets/
+/assets/*
+!/assets/admin/
+!/assets/admin/**
+!/assets/front/
+!/assets/front/**

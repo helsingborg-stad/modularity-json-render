@@ -18,7 +18,7 @@ class Endpoint extends RestApiEndpoint
 
     public function handleRegisterRestRoute(): bool
     {
-        return register_rest_route(MODULARITYJSONRENDER_ENDPOINT, self::ROUTE, [
+        $registered = register_rest_route(MODULARITYJSONRENDER_ENDPOINT, self::ROUTE, [
             'methods' => 'GET',
             'callback' => [$this, 'handleRequest'],
             'permission_callback' => '__return_true',
@@ -34,6 +34,79 @@ class Endpoint extends RestApiEndpoint
                 ],
             ],
         ]);
+
+        $previewRegistered = register_rest_route(MODULARITYJSONRENDER_ENDPOINT, '/preview', [
+            'methods' => 'POST',
+            'callback' => [$this, 'preview'],
+            'permission_callback' => static function (WP_REST_Request $request): bool {
+                $id = (int) $request->get_param('id');
+
+                return get_post_type($id) === 'mod-json-render' && current_user_can('edit_post', $id);
+            },
+            'args' => [
+                'id' => ['type' => 'integer', 'required' => true, 'minimum' => 1],
+                'url' => ['type' => 'string', 'required' => true],
+            ],
+        ]);
+
+        $archiveRegistered = register_rest_route(MODULARITYJSONRENDER_ENDPOINT, '/explore', [
+            'methods' => 'GET',
+            'callback' => [$this, 'archive'],
+            'permission_callback' => '__return_true',
+            'args' => [
+                'id' => ['type' => 'integer', 'required' => true, 'minimum' => 1],
+                'pageIndex' => ['type' => 'integer', 'default' => 1, 'minimum' => 1, 'maximum' => 1000000],
+                'tabIndex' => ['type' => 'integer', 'default' => 0, 'minimum' => 0, 'maximum' => 11],
+                'filters' => ['type' => 'string', 'default' => '[]', 'maxLength' => 4000],
+            ],
+        ]);
+
+        return $registered && $previewRegistered && $archiveRegistered;
+    }
+
+    public function preview(WP_REST_Request $request): WP_REST_Response
+    {
+        $json = FetchData::requestJson($this->wpService, trim($request->get_param('url')));
+
+        if ($json === null) {
+            return new WP_REST_Response(['error' => 'No JSON object or array received'], 422);
+        }
+
+        return new WP_REST_Response(['data' => json_decode($json)], 200);
+    }
+
+    public function archive(WP_REST_Request $request): WP_REST_Response
+    {
+        $id = (int) $request['id'];
+        if (get_post_type($id) !== 'mod-json-render' || get_post_status($id) !== 'publish') {
+            return new WP_REST_Response(['error' => 'Module unavailable'], 404);
+        }
+
+        $config = Config::forPost($this->wpService, $id);
+        $settings = $config->getArchive();
+        if (($settings['mode'] ?? '') !== 'backend') {
+            return new WP_REST_Response(['code' => 'unavailable'], 404);
+        }
+        $query = new ArchiveQuery($settings);
+        $page = (int) $request['pageIndex'];
+        $values = json_decode($request['filters'], true);
+        try {
+            $url = $query->url($config->getUrl(), is_array($values) ? $values : [], (int) $request['tabIndex'], $page);
+        } catch (\InvalidArgumentException) {
+            return new WP_REST_Response(['code' => 'invalid_filter'], 400);
+        }
+        $json = FetchData::requestJson($this->wpService, $url);
+        if ($json === null) return new WP_REST_Response(['code' => 'source_error'], 502);
+        $raw = json_decode($json, true);
+        $data = new ExtractData($config, $raw);
+        $items = $data->extract();
+        $total = $query->total($data, $raw);
+        return new WP_REST_Response([
+            'html' => (new HtmlTransformer($this->wpService))->transform($items, $config),
+            'count' => count($items),
+            'total' => $total,
+            'next' => $query->paged && ($total !== null ? $page * $query->size < $total : count($items) >= $query->size),
+        ], 200);
     }
 
     public function handleRequest(WP_REST_Request $request): WP_REST_Response
@@ -46,8 +119,17 @@ class Endpoint extends RestApiEndpoint
             ], 400);
         }
 
-        $config = new Config($this->wpService, $moduleId);
-        $rawData = (new FetchData($config, $this->wpService))->fetch();
+        $id = (int) $moduleId;
+        if (get_post_type($id) !== 'mod-json-render'
+            || (get_post_status($id) !== 'publish' && !current_user_can('edit_post', $id))) {
+            return new WP_REST_Response(['error' => 'Module unavailable'], 404);
+        }
+
+        $config = Config::forPost($this->wpService, $id);
+        if ($config->needsMigration() || $config->getArchive() !== []) {
+            return new WP_REST_Response(['error' => 'Module unavailable'], 404);
+        }
+        $rawData = (new FetchData($config, $this->wpService))->fetchCached();
 
         if (empty($rawData)) {
             return new WP_REST_Response([
@@ -58,7 +140,7 @@ class Endpoint extends RestApiEndpoint
         $data = (new ExtractData($config, $rawData))->extract();
 
         if ($request->get_param('html') !== null) {
-            $data = (new HtmlTransformer())->transform($data, $config);
+            $data = (new HtmlTransformer($this->wpService, get_post_status($id) === 'publish'))->transform($data, $config);
         }
         
         return new WP_REST_Response($data, 200);

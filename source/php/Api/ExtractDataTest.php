@@ -187,6 +187,86 @@ class ExtractDataTest extends TestCase
             ],
         ], $result);
     }
+
+    public function testExtractReadsPointerPathsAndFormatsScalarValues(): void
+    {
+        $map = [
+            'pathFormat' => 'pointer',
+            'itemContainer' => '/payload/records',
+            'heading' => [
+                ['item' => ['value' => '/record.name/a~1b/~0id']],
+                ['item' => ['value' => '/available']],
+                ['item' => ['value' => '/updated'], 'dateFormat' => 'Y-m-d H:i'],
+            ],
+        ];
+        $data = ['payload' => ['records' => [[
+            'record.name' => ['a/b' => ['~id' => 0]],
+            'available' => false,
+            'updated' => '2025-01-02T03:04:00+02:00',
+        ]]]];
+
+        $result = (new ExtractData(new InMemoryConfig($map), $data))->extract();
+
+        static::assertSame([0, 'false', '2025-01-02 01:04'], array_column($result[0]['heading'], 'value'));
+    }
+
+    public function testFormatterChainPreservesScalarsAndOrder(): void
+    {
+        $map = ['pathFormat' => 'pointer', 'heading' => [
+            ['item' => ['value' => '/name'], 'formatters' => ['trim', 'ucfirst']],
+            ['item' => ['value' => '/count'], 'formatters' => ['number']],
+            ['item' => ['value' => '/absent'], 'formatters' => ['upper']],
+            ['item' => ['value' => '/date'], 'formatters' => ['date']],
+        ]];
+        $result = (new ExtractData(new InMemoryConfig($map), [['name' => '  alice  ', 'count' => 0, 'date' => 'invalid']]))->extract();
+        static::assertSame(['Alice', '0', null, 'invalid'], array_column($result[0]['heading'], 'value'));
+    }
+
+    public function testFormattingCategoriesAndInvalidValues(): void
+    {
+        $formatter = new ValueFormatter();
+        static::assertSame('Äpple', $formatter->formatValue('  äpple ', '', ['trim', 'ucfirst']));
+        static::assertSame('ÅÄÖ', $formatter->formatValue('åäö', '', ['upper']));
+        static::assertSame('åäö', $formatter->formatValue('ÅÄÖ', '', ['lower']));
+        static::assertSame('2025-01-02 01:04', $formatter->formatValue('2025-01-02T03:04:00+02:00', '', ['datetime']));
+        static::assertSame('2025-02-30', $formatter->formatValue('2025-02-30', '', ['date']));
+        static::assertSame('false', $formatter->formatValue(false, '', ['upper']));
+        static::assertSame('No', $formatter->formatValue(false, '', ['boolean']));
+        static::assertSame('0.00%', $formatter->formatValue(0, '', ['percent']));
+        static::assertSame('12.00 kr', $formatter->formatValue(12, '', ['currency']));
+        static::assertNull($formatter->formatValue(null, '', ['trim']));
+    }
+
+    public function testImageUrlMustBeAbsoluteHttpOrHttps(): void
+    {
+        $map = ['pathFormat' => 'pointer', 'appearance' => ['image' => '/image'], 'heading' => [['item' => ['value' => '/name']]]];
+        $data = [['name' => 'One', 'image' => 'https://example.test/one.jpg'], ['name' => 'Two', 'image' => 'javascript:alert(1)'], ['name' => 'Three', 'image' => '/relative.jpg']];
+        $rows = (new ExtractData(new InMemoryConfig($map), $data))->extract();
+        static::assertSame('https://example.test/one.jpg', $rows[0]['appearance']['image']);
+        static::assertArrayNotHasKey('appearance', $rows[1]);
+        static::assertArrayNotHasKey('appearance', $rows[2]);
+    }
+
+    public function testSourceRulesApplyBeforeMappingAndAllowZero(): void
+    {
+        $map = ['pathFormat' => 'pointer', 'rules' => [
+            ['path' => '/city', 'operator' => 'contains', 'value' => 'borg'],
+            ['path' => '/count', 'operator' => 'greater', 'value' => '-1'],
+        ], 'heading' => [['item' => ['value' => '/city']]]];
+        $data = [['city' => 'Helsingborg', 'count' => 0], ['city' => 'Lund', 'count' => 4], ['city' => 'Helsingborg', 'count' => -2]];
+        $extractor = new ExtractData(new InMemoryConfig($map), $data);
+        static::assertCount(1, $extractor->getRows());
+        static::assertSame('Helsingborg', $extractor->extract()[0]['heading'][0]['value']);
+    }
+
+    public function testExtractMapsScalarListWithRootField(): void
+    {
+        $map = ['pathFormat' => 'pointer', 'heading' => [['item' => ['value' => '']]]];
+        $result = (new ExtractData(new InMemoryConfig($map), ['Ada', 'Grace']))->extract();
+
+        static::assertSame(['Ada', 'Grace'], array_map(static fn ($row) => $row['heading'][0]['value'], $result));
+    }
+
 }
 
 /**
